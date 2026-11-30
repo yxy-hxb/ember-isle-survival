@@ -1,0 +1,60 @@
+// Ember Isle — tiny WebAudio bleeps. Everything is guarded: if the browser blocks
+// audio (headless, no gesture yet) the game keeps playing in silence.
+let ctx = null;
+let muted = false;
+
+function audioContext() {
+  if (ctx) return ctx;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    ctx = new AC();
+  } catch {
+    return null;
+  }
+  return ctx;
+}
+
+/** Unlock audio on the first user gesture; safe to call any time. */
+export function unlockAudio() {
+  const ac = audioContext();
+  if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
+}
+
+export function setMuted(m) {
+  muted = !!m;
+}
+
+/** One short oscillator blip. `freq` in Hz, `dur` in seconds, `type` waveform. */
+export function blip(freq, dur = 0.09, type = 'sine', volume = 0.12, slideTo = 0) {
+  if (muted) return;
+  const ac = audioContext();
+  if (!ac || ac.state !== 'running') return;
+  try {
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, ac.currentTime);
+    if (slideTo > 0) osc.frequency.exponentialRampToValueAtTime(slideTo, ac.currentTime + dur);
+    gain.gain.setValueAtTime(volume, ac.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+    osc.connect(gain).connect(ac.destination);
+    osc.start();
+    osc.stop(ac.currentTime + dur + 0.02);
+  } catch {
+    // Audio must never break the game.
+  }
+}
+
+export const sfx = {
+  gather() { blip(660, 0.08, 'triangle', 0.14, 880); },
+  chop() { blip(190, 0.07, 'square', 0.08, 120); },
+  build() { blip(330, 0.12, 'triangle', 0.15, 520); blip(520, 0.14, 'sine', 0.1, 780); },
+  eat() { blip(520, 0.07, 'sine', 0.13, 700); blip(700, 0.07, 'sine', 0.1, 900); },
+  hurt() { blip(140, 0.18, 'sawtooth', 0.14, 70); },
+  swing() { blip(300, 0.08, 'square', 0.06, 150); },
+  wolfDie() { blip(220, 0.25, 'sawtooth', 0.1, 55); },
+  wolfHowl() { blip(420, 0.5, 'sine', 0.05, 640); },
+  dawn() { blip(440, 0.15, 'sine', 0.1, 660); blip(660, 0.2, 'sine', 0.08, 880); },
+  gameOver() { blip(330, 0.3, 'triangle', 0.12, 165); blip(220, 0.45, 'triangle', 0.1, 110); },
+};
