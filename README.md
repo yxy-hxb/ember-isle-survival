@@ -11,10 +11,12 @@ herd and the charging wild boars with a spear, befriend the stray dog with a
 gift of meat — it follows you, barks the wolves off and digs up buried finds —
 build a campfire before dark — its light is the only thing the wolves fear —
 craft an axe and a spear at a workbench, cook meals at the fire, wear a fur
-cloak sewn from wolf pelts, chase crabs down the beach, pry open the supply
+cloak sewn from wolf pelts, chase crabs down the beach, shake coconuts from
+the beach palms, set a fish trap in the pond shallows and let it fish while
+you work, pry open the supply
 crates the tide leaves at dawn, crack the message in a bottle and dig where
 its map marks the X, survive the nights a blood moon rises, watch the aurora
-dance on the clear ones, earn the isle's thirteen achievements, watch
+dance on the clear ones, earn the isle's fifteen achievements, watch
 the isle turn to autumn on Day 4, and light
 the signal fire on Day 3 to escape. A complete survival game
 in vanilla JS canvas 2D, all art drawn in code, no network requests, no build step.
@@ -27,12 +29,12 @@ http://localhost:8083) and click or press Enter to start.
 | Input | Action |
 | --- | --- |
 | WASD / Arrow keys | Move |
-| E or mouse click | Gather nearby wood / stone / berries / herbs — fish at the pond with a rod, catch a crab up close, or open a washed-up crate |
-| B, then 1–9, 0 | Build & craft menu (campfire, shelter, torch, workbench, axe, spear, spikes, signal fire, fishing rod, fur cloak) |
+| E or mouse click | Gather nearby wood / stone / berries / herbs — fish at the pond with a rod, catch a crab up close, shake a palm for a coconut, empty a fish trap, or open a washed-up crate |
+| B, then 1–9, 0, T | Build & craft menu (campfire, shelter, torch, workbench, axe, spear, spikes, signal fire, fishing rod, fur cloak, fish trap) |
 | Click the ground | Place the chosen building |
 | Space | Swing torch / spear (drives wolves off, hunts deer and boars) |
 | C | Cook at a campfire: grill a fish, roast venison or pork, grill a crab into a cake, or 2 berries into a meal |
-| Q | Eat the best food you carry (golden fish, roast venison, roast pork, crab cake, grilled fish, meal, berry) |
+| Q | Eat the best food you carry (golden fish, roast venison, roast pork, crab cake, grilled fish, meal, coconut, berry) |
 | H | Chew a medicinal herb raw (+18 health, no fire needed) |
 | F | Feed the stray dog raw meat or pork — befriend it, and it guards you |
 | G | Plant a berry seed — grow a berry bush of your own where you camp |
@@ -43,6 +45,8 @@ http://localhost:8083) and click or press Enter to start.
 - **Day** (2 minutes): the sun is up and the island is safe. Chop trees for wood,
   crack rocks for stone, pick berries from bushes. Hunger drains slowly all day.
   A rich clearing around the landing spot means the first minute is already busy.
+  The day's first stretch still wears its **morning mist** — soft bands of it
+  drifting over the grass while the isle wakes, gone before the sun is high.
 - **Hunting**: a herd of deer grazes the clearings — prey, not decoration.
   They bolt from you and from wolves alike, and bed down at night. Corner one
   and a spear thrust (or two torch hits) brings it down; its meat drops on the
@@ -60,11 +64,23 @@ http://localhost:8083) and click or press Enter to start.
   and press E up close and it is caught by hand. At night they bury
   themselves in the sand and cannot be caught. Grilled at the campfire, a
   crab becomes a crab cake (+55 hunger, +16 health).
+- **Coconuts**: the beach ring is planted with palms, and every palm hangs
+  with two coconuts. Stand under one and shake it (E) — a nut drops into
+  your pack, food and drink in one shell: eaten with Q it restores +34
+  hunger and +8 health, no fire, no cooking, no pond trip. The palms hang
+  full again every dawn, so the beach is a pantry that refills itself —
+  as long as you remember to shake it.
 - **Fishing**: the pond is a resource, not decoration. Craft a fishing rod at
   the workbench (B, then 9), stand at the water's edge and press E — a caught
   fish grills at the campfire into a fine meal (+50 hunger, +15 health). And
   one cast in a while hooks the pond's **golden fish**: eat it raw from the
   catch with Q for +80 hunger and +30 health, the richest meal on the isle.
+  Or stop casting altogether: weave a **fish trap** (B, then T) and set it
+  in the pond shallows, and it lands a fish every little while entirely on
+  its own — up to two wait in its basket, a bubble over the trap counts
+  them, and E beside it empties the catch into your pack. It fishes while
+  you chop, hunt, or sleep through the rain; a trap set on dry grass, of
+  course, catches nothing at all.
 - **Herbs**: small green-cross plants grow scattered across the isle. Gather one
   with E and chew it raw with H for +18 health — medicine that needs no fire.
 - **Wolf pelts**: a wolf that goes down usually leaves its pelt behind (an alpha
@@ -101,11 +117,12 @@ http://localhost:8083) and click or press Enter to start.
   castaway before you buried is yours: a wolf pelt, herbs and berries,
   and +80 score. One hunt at a time — and if the treasure quest is the one
   on your tracker, the tide is guaranteed to deliver its bottle.
-- **Achievements**: thirteen badges hang in a cabinet the end screens draw:
+- **Achievements**: fifteen badges hang in a cabinet the end screens draw:
   Pathfinder and Master of the Isle for the quest chain, Wolfbane, Deer
-  Hunter, Boar Slayer and Crab Catcher for the hunt, Green Thumb for the
+  Hunter, Boar Slayer and Crab Catcher for the hunt, Coconut Cracker for
+  the palms, Green Thumb for the
   garden, Best Friend for the dog, Golden Touch for the pond's rarest
-  catch, Salvager for the crates, Treasure Hunter for the dig, Blood Moon
+  catch, Patient Fisher for letting a trap do the fishing, Salvager for the crates, Treasure Hunter for the dig, Blood Moon
   Survivor for standing at dawn after the red moon, and Autumn Witness
   for seeing the isle turn. Each unlocks with a toast and a little fanfare
   the moment the deed is done, and each is worth +25 score — a finished
@@ -126,19 +143,21 @@ http://localhost:8083) and click or press Enter to start.
   drift and sway to the ground. The longer you survive, the more the isle
   itself changes around you.
 - **Scoring**: every run is scored — days survived, wolves driven off, deer
-  and boars hunted, crabs caught, crates opened, treasure dug up, a dog befriended, seeds
+  and boars hunted, crabs caught, coconuts shaken down, fish trapped,
+  crates opened, treasure dug up, a dog befriended, seeds
   planted, golden fish caught, achievements unlocked, things
   built and cooked, quests finished — and the end screens award a rank from
   DRIFTWOOD to ISLE LEGEND.
 - **Dawn**: survive the night and the day counter ticks up. Rest near a shelter
   to slowly heal. Starving drains health, so keep eating berries.
-- **Quests**: a fourteen-step chain (gather → campfire → drive off a wolf →
-  workbench + axe → spear → hunt a deer → cook a meal → catch a crab → hunt
+- **Quests**: a sixteen-step chain (gather → campfire → drive off a wolf →
+  workbench + axe → spear → hunt a deer → cook a meal → set a fish trap →
+  catch a crab → crack a coconut → hunt
   a boar → cook a
   meat feast → befriend the stray dog → dig up the buried treasure → fur cloak → signal fire) turns
   gathering into a plan, and each step shows its live progress and steadies
   you (+10 health). A gold arrow over the current target — tree, deer, boar,
-  crab, the stray dog itself, or the bottle and its X — teaches the first minute by itself.
+  crab, coconut palm, the stray dog itself, or the bottle and its X — teaches the first minute by itself.
 - **Escape**: build the signal fire on Day 3 or later and light it — rescue is
   coming, and the game is won.
 
@@ -164,29 +183,35 @@ http://localhost:8083) and click or press Enter to start.
 - Golden fish: a rare catch at the pond, eaten raw with Q — +80 hunger and
   +30 health, the richest meal on the isle. No cooking saves it or needs to.
 - Fishing rod: 3 wood + 2 stone (at the workbench) — fish the pond.
+- Fish trap: 5 wood + 2 stone (at the workbench) — set it in the pond
+  shallows and it fishes while you work; E beside it collects the catch.
 - Fur cloak: 2 wolf pelts (at the workbench) — every wolf bite hurts a third less.
 - Signal fire: 10 wood + 6 stone, Day 3+ — light it to escape the isle.
 
 ## Screenshots
 
 Four real renders of the game (1280×720), in `screenshots/`: the dusk camp
-under attack with the build & craft menu open, a deer bolting past, a boar
+under attack with the build & craft menu open — all eleven builds now,
+fish trap included — a deer bolting past, a boar
 at the camp's edge with its head down winding up a charge, your tamed dog on
 guard at your heel, your own sprouts growing by the camp, a supply crate
 still unopened on the sand, the bottle that begins the treasure hunt beside
-it and a crab scuttling past (the cover), a
-rainy day fishing at the pond with the dog trotting along, butterflies over
+it, a crab scuttling past and a beach palm heavy with coconuts at the
+frame's edge (the cover), a
+rainy day fishing at the pond with the dog trotting along, your fish trap
+working the shallows beside you — its catch of two already waiting in the
+bubble over it — butterflies over
 the flowers, the bottle's gold X glittering on the shore, a crab on the
 pond's shore, the deer herd
 grazing the bank and a boar rooting at the treeline, night defence against
 the alpha and the pack under a risen blood moon — the moon itself burning
 red — with the dog asleep by the fire under fireflies, and
 the rescue ending — the isle in autumn gold on Day 4 — with its score, its
-rank, and the nine achievement badges the run earned lined up beneath. The
+rank, and the ten achievement badges the run earned lined up beneath. The
 `?shot=dusk|day|night|won` debug hook stages each scene from live gameplay
 state for the camera (`?shot=title|over` stage the title and game-over
 screens the same way). Open `?autotest=1` in a browser for the scripted
-playtest — it prints 87 PASS lines into `#test-result`.
+playtest — it prints 96 PASS lines into `#test-result`.
 
 ## Structure
 
@@ -202,15 +227,16 @@ playtest — it prints 87 PASS lines into `#test-result`.
 - `game/src/config.js` — every tuning number in one place.
 - `game/src/wolves.js` — wolf spawning, stalking, firelight fear, torch hits.
 - `game/src/crafting.js` — recipes: workbench tools, rod and cloak, cooking, spike traps.
-- `game/src/quests.js` — the fourteen-step quest chain, live progress, the escape goal.
+- `game/src/quests.js` — the sixteen-step quest chain, live progress, the escape goal.
 - `game/src/wildlife.js` — the deer herd (grazing, bolting, bedding down,
   hunting, dropped venison), the wild boars (rooting, the wind-up, the
   charge, dropped pork), and the beach crabs (sideways scuttling, the zigzag
   flee, burying at night, caught by hand), and how each is drawn.
-- `game/src/forage.js` — fishing (and the golden fish), medicinal herbs,
+- `game/src/forage.js` — fishing (and the golden fish), the fish traps that
+  fish the shallows on their own, medicinal herbs,
   berry seeds and the garden you plant yourself, wolf pelts and the fur
   cloak, plus ambient life: fireflies at night, birds and butterflies by day.
-- `game/src/achievements.js` — the thirteen badges: what earns each one,
+- `game/src/achievements.js` — the fifteen badges: what earns each one,
   the moment it unlocks, and the cabinet the end screens draw.
 - `game/src/companion.js` — the stray dog: feeding it meat to befriend it,
   following, barking wolves off the camp, digging up finds, sleeping by
