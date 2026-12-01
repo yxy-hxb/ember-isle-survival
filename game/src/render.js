@@ -3,6 +3,7 @@
 import { CONFIG } from './config.js';
 import { RECIPES } from './crafting.js';
 import { QUEST_CHAIN, currentQuest, questProgress } from './quests.js';
+import { drawAchievementChips } from './achievements.js';
 import { drawMinimap } from './minimap.js';
 import { islandRadiusAt } from './world.js';
 
@@ -744,6 +745,53 @@ export function drawMeteors(ctx, sky, tick) {
   }
 }
 
+// ---------- the aurora ----------
+
+/** The northern lights: on a clear night the sky itself dances — slow
+ *  curtains of green and violet light, waving as they drift, drawn behind
+ *  nothing and over everything. Never under a blood moon (the isle does not
+ *  dance when it is cruel) and never through rain. Screen space, like the
+ *  stars: the whole sky is the canvas. */
+export function drawAurora(ctx, sky, tick) {
+  if (!sky.isNight || sky.darkness < 0.4) return;
+  const bands = [
+    { color: '77,255,184', base: 30, amp: 26, speed: 0.11, width: 120, alpha: 0.16 },
+    { color: '64,220,255', base: 66, amp: 34, speed: 0.083, width: 150, alpha: 0.12 },
+    { color: '178,120,255', base: 108, amp: 24, speed: 0.067, width: 110, alpha: 0.10 },
+  ];
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const band of bands) {
+    // A curtain: a wavy top edge, a wavy hem, light falling between them.
+    const grad = ctx.createLinearGradient(0, band.base - 30, 0, band.base + band.width);
+    grad.addColorStop(0, `rgba(${band.color},0)`);
+    grad.addColorStop(0.35, `rgba(${band.color},${band.alpha})`);
+    grad.addColorStop(1, `rgba(${band.color},0)`);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    const step = 64;
+    for (let x = -40; x <= CONFIG.viewW + step; x += step) {
+      const y = band.base + Math.sin(x * 0.006 + tick * band.speed * 6 + band.base) * band.amp
+        + Math.sin(x * 0.017 - tick * band.speed * 3) * band.amp * 0.35;
+      if (x === -40) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    for (let x = CONFIG.viewW + step; x >= -40; x -= step) {
+      const y = band.base + band.width + Math.sin(x * 0.005 - tick * band.speed * 5 + band.base * 2) * band.amp * 0.7;
+      ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fill();
+    // Rays: faint vertical striations inside the curtain, slowly sliding.
+    ctx.fillStyle = `rgba(${band.color},${band.alpha * 0.5})`;
+    for (let i = 0; i < 9; i++) {
+      const rx = ((i * 173 + tick * band.speed * 260 + band.base * 3) % (CONFIG.viewW + 120)) - 60;
+      const ry = band.base + Math.sin(rx * 0.006 + tick * band.speed * 6 + band.base) * band.amp;
+      ctx.fillRect(rx, ry + 6, 7, band.width * 0.72);
+    }
+  }
+  ctx.restore();
+}
+
 function drawToasts(ctx, game) {
   ctx.font = 'bold 16px system-ui, sans-serif';
   ctx.textAlign = 'center';
@@ -771,6 +819,7 @@ export function scoreFor(game) {
     + (s.boarhunted || 0) * 50
     + (s.crabsCaught || 0) * 30
     + (s.cratesOpened || 0) * 25
+    + (s.treasureDug || 0) * 80
     + (s.dogTamed || 0) * 60
     + (s.seedsPlanted || 0) * 10
     + (s.golden || 0) * 30
@@ -778,6 +827,7 @@ export function scoreFor(game) {
     + (s.cooked || 0) * 10
     + (s.fished || 0) * 10
     + (s.gathered || 0) * 2
+    + (game.achievements ? game.achievements.unlocked.length * 25 : 0)
     + game.quests.done.length * 40;
 }
 
@@ -822,6 +872,9 @@ export function drawQuestArrow(ctx, game) {
     }
   } else if (quest.id === 'dog' && game.dog && !game.dog.tamed) {
     target = game.dog; // the stray itself, wherever it is wandering
+  } else if (quest.id === 'treasure' && game.events) {
+    // The hunt, in order: the bottle on the beach, then the X it maps.
+    target = game.events.bottle || game.events.treasure || null;
   }
   if (!target) return;
   const sx = target.x - game.cam.x;
@@ -852,8 +905,9 @@ export function drawTitle(ctx, game) {
     'Gather wood, stone and berries by day. Fish the pond — a golden fish hides in it — pick herbs,',
     'plant the seeds the bushes drop (G) and grow a garden by your camp. A stray dog wanders the isle:',
     'feed it meat (F) and it follows you, barks the wolves off, and digs up what the isle buried.',
-    'Hunt deer and boars, catch crabs on the beach. Crates wash ashore at dawn; some nights',
-    'a blood moon rises. On Day 4 the isle turns to autumn — light the signal fire on Day 3 to escape.',
+    'Hunt deer and boars, catch crabs on the beach. Bottles wash ashore with maps to buried treasure;',
+    'crates land at dawn, clear nights dance with aurora, some nights a blood moon rises.',
+    'Earn the isle\'s thirteen achievements. On Day 4 it turns to autumn — light the signal fire on Day 3 to escape.',
   ];
   lines.forEach((l, i) => ctx.fillText(l, CONFIG.viewW / 2, 290 + i * 25));
   // Controls card.
@@ -902,11 +956,12 @@ export function drawGameOver(ctx, game) {
   ctx.font = 'bold 21px system-ui, sans-serif';
   ctx.fillStyle = '#ffd23d';
   ctx.fillText(`SCORE ${scoreFor(game)} — ${rankFor(scoreFor(game))}`, CONFIG.viewW / 2, 398);
+  drawAchievementChips(ctx, game, CONFIG.viewW / 2, 428);
   const pulse = 0.75 + Math.sin(performance.now() / 280) * 0.25;
   ctx.globalAlpha = pulse;
   ctx.fillStyle = '#ffb347';
   ctx.font = 'bold 24px system-ui, sans-serif';
-  ctx.fillText('▶  CLICK or press ENTER to try again', CONFIG.viewW / 2, 440);
+  ctx.fillText('▶  CLICK or press ENTER to try again', CONFIG.viewW / 2, 530);
   ctx.globalAlpha = 1;
 }
 
@@ -927,10 +982,11 @@ export function drawVictory(ctx, game) {
   ctx.font = 'bold 21px system-ui, sans-serif';
   ctx.fillStyle = '#ffd23d';
   ctx.fillText(`SCORE ${scoreFor(game)} — ${rankFor(scoreFor(game))}`, CONFIG.viewW / 2, 398);
+  drawAchievementChips(ctx, game, CONFIG.viewW / 2, 428);
   const pulse = 0.75 + Math.sin(performance.now() / 280) * 0.25;
   ctx.globalAlpha = pulse;
   ctx.fillStyle = '#ffb347';
   ctx.font = 'bold 24px system-ui, sans-serif';
-  ctx.fillText('▶  CLICK or press ENTER to play again', CONFIG.viewW / 2, 440);
+  ctx.fillText('▶  CLICK or press ENTER to play again', CONFIG.viewW / 2, 530);
   ctx.globalAlpha = 1;
 }

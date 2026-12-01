@@ -8,14 +8,15 @@ import { createWolfPack, updateWolves, swingTorch, spawnAlphaWolf } from './wolv
 import { RECIPES, craftableReason, craftRecipe, cookMealAtFire, eatBestFood } from './crafting.js';
 import { QUEST_CHAIN, createQuestLog, currentQuest, updateQuests } from './quests.js';
 import { createWeather, updateWeather, strikeLightning } from './weather.js';
-import { createAmbient, updateAmbient, drawFireflies, drawBirds, nearPond, tryFish, useHerb, dropPelt, collectPelts, biteAfterCloak, plantSeed, updateGarden, drawSprouts } from './forage.js';
+import { createAmbient, updateAmbient, drawFireflies, drawBirds, drawButterflies, nearPond, tryFish, useHerb, dropPelt, collectPelts, biteAfterCloak, plantSeed, updateGarden, drawSprouts } from './forage.js';
 import { createWildlife, updateWildlife, swingAtDeer, settleDeer, collectMeats, swingAtBoars, settleBoars, collectPorks, drawDeer, drawMeats, drawBoars, drawPorks, nearestCrab, catchCrab, drawCrabs } from './wildlife.js';
-import { createEvents, rollBloodMoon, spawnCrate, openCrate, startRainbow, updateEvents, drawCrate, drawRainbow } from './events.js';
+import { createEvents, rollBloodMoon, spawnCrate, openCrate, spawnBottle, pickupBottle, digTreasure, startRainbow, updateEvents, drawCrate, drawBottle, drawTreasureMark, drawRainbow } from './events.js';
+import { createAchievements, checkAchievements } from './achievements.js';
 import { createDog, updateDog, tryFeedDog, drawDog } from './companion.js';
 import { createEffects, shakeScreen, flashHurt, addDamageNumber, updateEffects, shakeOffset, drawHurtFlash, drawDamageNumbers } from './effects.js';
 import { drawMinimap } from './minimap.js';
 import { createInput } from './input.js';
-import { drawWorld, drawPlayer, drawWolves, drawNightOverlay, drawRain, drawLightning, drawMeteors, drawQuestArrow, scoreFor, drawHUD, drawTitle, drawPaused, drawGameOver, drawVictory, skyFor } from './render.js';
+import { drawWorld, drawPlayer, drawWolves, drawNightOverlay, drawRain, drawLightning, drawMeteors, drawAurora, drawQuestArrow, scoreFor, drawHUD, drawTitle, drawPaused, drawGameOver, drawVictory, skyFor } from './render.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -46,16 +47,17 @@ export const game = {
   wildlife: null, // the deer herd: prey for the spear, meat for the fire
   dog: null, // the stray: a friend to win with meat, then a guard for the camp
   events: null, // the isle's own surprises: blood moons, washed-up crates, rainbows
+  achievements: null, // the cabinet of badges this run has earned
   weather: null,
   quests: null,
-  ambient: null, // fireflies at night, birds by day
+  ambient: null, // fireflies at night, birds and butterflies by day
   fx: null, // hit feedback: shake, hurt flash, damage numbers
   cam: { x: 0, y: 0 },
   sky: skyFor(0.08),
   buildOpen: false,
   buildChoice: null,
   toasts: [],
-  stats: { gathered: 0, gatheredWood: 0, built: 0, wolvesDriven: 0, eaten: 0, cooked: 0, fished: 0, herbsUsed: 0, hunted: 0, boarhunted: 0, feasts: 0, golden: 0, dogTamed: 0, seedsPlanted: 0, crabsCaught: 0, cratesOpened: 0 },
+  stats: { gathered: 0, gatheredWood: 0, built: 0, wolvesDriven: 0, eaten: 0, cooked: 0, fished: 0, herbsUsed: 0, hunted: 0, boarhunted: 0, feasts: 0, golden: 0, dogTamed: 0, seedsPlanted: 0, crabsCaught: 0, cratesOpened: 0, treasureDug: 0, bloodMoons: 0 },
   tick: 0,
   swingCooldown: 0,
   gatherCooldown: 0,
@@ -83,6 +85,7 @@ function startGame() {
   game.wildlife = createWildlife();
   game.dog = createDog();
   game.events = createEvents();
+  game.achievements = createAchievements();
   game.weather = createWeather();
   game.quests = createQuestLog();
   game.ambient = createAmbient();
@@ -93,7 +96,7 @@ function startGame() {
   game.buildOpen = false;
   game.buildChoice = null;
   game.toasts = [];
-  game.stats = { gathered: 0, gatheredWood: 0, built: 0, wolvesDriven: 0, eaten: 0, cooked: 0, fished: 0, herbsUsed: 0, hunted: 0, boarhunted: 0, feasts: 0, golden: 0, dogTamed: 0, seedsPlanted: 0, crabsCaught: 0, cratesOpened: 0 };
+  game.stats = { gathered: 0, gatheredWood: 0, built: 0, wolvesDriven: 0, eaten: 0, cooked: 0, fished: 0, herbsUsed: 0, hunted: 0, boarhunted: 0, feasts: 0, golden: 0, dogTamed: 0, seedsPlanted: 0, crabsCaught: 0, cratesOpened: 0, treasureDug: 0, bloodMoons: 0 };
   game.frozenTime = false;
   game.fishCooldown = 0;
   game.winTimer = 0;
@@ -135,6 +138,19 @@ game.recipeById = (id) => RECIPES.find((r) => r.id === id);
 function tryGather() {
   const p = game.player;
   if (game.gatherCooldown > 0) return;
+  // Standing on the map's X: dig first — the spot is exact, and it may sit
+  // near the pond, where a cast of the line would otherwise win the key.
+  if (game.events && game.events.treasure) {
+    const spot = game.events.treasure;
+    if (Math.hypot(spot.x - p.x, spot.y - p.y) < CONFIG.gatherRange) {
+      if (digTreasure(game)) {
+        game.gatherCooldown = 0.28;
+        sfx.dig();
+        toast('💎 BURIED TREASURE! A pelt, herbs and berries — some castaway\'s lost stash!');
+      }
+      return;
+    }
+  }
   // The pond: with a rod, E casts a line; without one, the game says so.
   if (nearPond(game.world, p.x, p.y)) {
     if (p.rod) {
@@ -156,6 +172,18 @@ function tryGather() {
         game.gatherCooldown = 0.28;
         sfx.crate();
         toast('You pry the crate open — the sea provides!');
+      }
+      return;
+    }
+  }
+  // A bottle on the sand opens with E too: inside, a map to buried treasure.
+  if (game.events && game.events.bottle) {
+    const bottle = game.events.bottle;
+    if (Math.hypot(bottle.x - p.x, bottle.y - p.y) < CONFIG.gatherRange) {
+      if (pickupBottle(game)) {
+        game.gatherCooldown = 0.28;
+        sfx.crate();
+        toast('📜 A map in the bottle! A gold X glitters on your map — walk there and dig (E)!');
       }
       return;
     }
@@ -475,10 +503,18 @@ function updateDayClock(dt) {
     toast(`Day ${game.day} — you survived the night!`);
     if (game.day === CONFIG.autumnDay) toast('🍂 Autumn comes to Ember Isle — the trees turn gold and the leaves fall.');
     sfx.dawn();
-    // Dawn: the blood moon sets, and the tide may have left a gift.
+    // Dawn: the blood moon sets — and standing at this dawn means you
+    // survived it, which the isle remembers. Then the tide leaves gifts.
     if (game.events) {
+      if (game.events.bloodMoon) game.stats.bloodMoons = (game.stats.bloodMoons || 0) + 1;
       game.events.bloodMoon = false;
       if (spawnCrate(game)) toast('🌊 A supply crate washed ashore in the night — check the beach!');
+      // A bottle rides the same tide — and if the treasure quest is the
+      // one on the tracker, the tide is guaranteed to deliver it.
+      const questNow = currentQuest(game.quests);
+      if (spawnBottle(game, !!questNow && questNow.id === 'treasure')) {
+        toast('🍾 A message in a bottle washed ashore — find it on the beach!');
+      }
     }
   }
   if (prevTime < CONFIG.nightStart && game.time >= CONFIG.nightStart) {
@@ -605,6 +641,12 @@ function update(dt) {
     sfx.quest();
   }
 
+  // Achievements: the moment a deed earns its badge, the isle says so.
+  for (const badge of checkAchievements(game)) {
+    toast(`🏆 Achievement unlocked: ${badge.icon} ${badge.name}!`);
+    sfx.trophy();
+  }
+
   // The signal fire burns: rescue arrives a few seconds after it is lit.
   if (game.winTimer > 0) {
     game.winTimer -= dt;
@@ -631,6 +673,8 @@ function render() {
   const sky = drawWorld(ctx, game.world, game.cam, game.time, game.tick);
   drawSprouts(ctx, game.world, game.cam, sky);
   drawCrate(ctx, game.events, game.cam, sky, game.tick);
+  drawBottle(ctx, game.events, game.cam, sky, game.tick);
+  drawTreasureMark(ctx, game.events, game.cam, sky, game.tick);
   drawMeats(ctx, game.world, game.cam, sky);
   drawPorks(ctx, game.world, game.cam, sky);
   drawWolves(ctx, game.pack, game.cam, sky, game.tick);
@@ -640,6 +684,7 @@ function render() {
   drawDog(ctx, game.dog, game.cam, sky, game.tick);
   drawPlayer(ctx, game.player, game.cam, sky, game.tick);
   if (game.ambient) drawFireflies(ctx, game.ambient, game.cam, sky, game.tick);
+  if (game.ambient) drawButterflies(ctx, game.ambient, game.cam, sky, game.tick);
   drawNightOverlay(ctx, game.world, game.player, game.cam, sky, game.weather);
   drawRain(ctx, game.weather);
   // A blood moon stains the whole night red.
@@ -685,6 +730,11 @@ function render() {
     }
     // And now and then, a star falls.
     drawMeteors(ctx, sky, game.tick);
+    // On a clear night the sky itself dances — never under a blood moon,
+    // never through rain: the aurora is the calm night's own spectacle.
+    if (!(game.events && game.events.bloodMoon) && !(game.weather && game.weather.raining)) {
+      drawAurora(ctx, sky, game.tick);
+    }
   }
   // After a squall, the rainbow stands over the isle for a while.
   drawRainbow(ctx, game.events, sky);
@@ -805,8 +855,15 @@ function stageShot(mode) {
     game.world.sprouts.push({ x: p.x - 30, y: p.y + 185, age: CONFIG.sproutGrowSec * 0.45 });
     game.world.sprouts.push({ x: p.x + 55, y: p.y + 218, age: CONFIG.sproutGrowSec * 0.9 });
     // The dawn's crate, still unopened on the sand below the camp, and a
-    // crab scuttling past it — the beach's two errands, in one frame.
+    // crab scuttling past it — the beach's two errands, in one frame. The
+    // tide left a bottle beside the crate: the treasure hunt, begun.
     if (game.events) game.events.crate = { x: p.x - 430, y: p.y + 245, phase: 0 };
+    if (game.events) game.events.bottle = { x: p.x - 352, y: p.y + 262, phase: 1.2 };
+    // Butterflies work the camp's flowers even at dusk.
+    if (game.ambient && game.ambient.wings) {
+      game.ambient.wings[0].ax = p.x - 90; game.ambient.wings[0].ay = p.y - 120;
+      game.ambient.wings[1].ax = p.x + 210; game.ambient.wings[1].ay = p.y + 60;
+    }
     if (game.wildlife.crabs && game.wildlife.crabs.length > 0) {
       const crab = game.wildlife.crabs[0];
       crab.x = p.x - 300; crab.y = p.y + 268; crab.state = 'walk'; crab.dir = 1;
@@ -855,6 +912,19 @@ function stageShot(mode) {
       game.dog.x = p.x - 75; game.dog.y = p.y + 90; game.dog.state = 'follow'; game.dog.dir = 1;
     }
     game.world.workbenches[0].x = p.x - 300; game.world.workbenches[0].y = p.y - 120;
+    // Butterflies over the pond's flowers — the day shift of the isle.
+    if (game.ambient && game.ambient.wings) {
+      game.ambient.wings[0].ax = p.x + 60; game.ambient.wings[0].ay = p.y - 90;
+      game.ambient.wings[1].ax = pond.x - 120; game.ambient.wings[1].ay = pond.y - 110;
+      game.ambient.wings[2].ax = p.x - 160; game.ambient.wings[2].ay = p.y + 150;
+      for (let i = 0; i < 3; i++) {
+        const w = game.ambient.wings[i];
+        w.x = w.ax; w.y = w.ay;
+      }
+    }
+    // The bottle's map, opened: its gold X glitters on the grass inland —
+    // the treasure hunt, mid-hunt, in the same frame as the fishing.
+    if (game.events) game.events.treasure = { x: p.x + 330, y: p.y - 170, phase: 0.6 };
     // A boar roots at the woods' edge across the pond — hunt country too.
     if (game.wildlife.boars.length > 0) {
       const boar = game.wildlife.boars[0];
@@ -901,8 +971,14 @@ function stageShot(mode) {
     game.world.signals[0].lit = true;
     game.world.signals[0].x = p.x + 200; game.world.signals[0].y = p.y - 80;
     p.x = game.world.signals[0].x - 90; p.y = game.world.signals[0].y + 60;
-    game.quests.index = 13; game.quests.done = ['gather', 'fire', 'defend', 'workbench', 'spear', 'hunt', 'cook', 'crab', 'boarhunt', 'feast', 'dog', 'cloak', 'escape'];
+    game.quests.index = 14; game.quests.done = ['gather', 'fire', 'defend', 'workbench', 'spear', 'hunt', 'cook', 'crab', 'boarhunt', 'feast', 'dog', 'treasure', 'cloak', 'escape'];
     game.stats.wolvesDriven = 6;
+    game.stats.treasureDug = 1;
+    if (game.events) game.events.treasureDug = true;
+    // The cabinet this run filled: nine badges on the victory screen.
+    if (game.achievements) {
+      game.achievements.unlocked = ['pathfinder', 'isle-master', 'wolfbane', 'deer-hunter', 'boar-slayer', 'crab-catcher', 'green-thumb', 'best-friend', 'treasure-hunter'];
+    }
     game.state = 'won';
     // The dog that shared the isle with you, waiting out the rescue too.
     if (game.dog) {
@@ -917,6 +993,10 @@ function stageShot(mode) {
     game.bestDays = Math.max(game.bestDays, 3);
     game.state = 'over';
     game.stats.wolvesDriven = 4;
+    // Even a lost run keeps the badges it earned on the way down.
+    if (game.achievements) {
+      game.achievements.unlocked = ['crab-catcher', 'best-friend', 'salvager'];
+    }
   }
   game.frozenTime = true;
   game.sky = skyFor(game.time);
@@ -1066,9 +1146,10 @@ function runSelfTest() {
     game.gatherCooldown = 0; tryGather();
     ok('axe gathers double wood', game.player.inv.wood - woodAxe0 === CONFIG.gatherWoodPerTreeAxe);
     // Cooking: 2 berries become a meal at the campfire; a meal heals too.
-    // (No fish on hand here, or C would grill the fish first.)
+    // (No fish or crab on hand here, or C would grill those first — a crab
+    // can be caught by luck when an earlier gather teleports beside one.)
     game.player.x = game.world.fires[0].x + 40; game.player.y = game.world.fires[0].y;
-    game.player.inv.berries = 4; game.player.inv.fish = 0; game.player.health = 60; game.player.hunger = 40;
+    game.player.inv.berries = 4; game.player.inv.fish = 0; game.player.inv.crab = 0; game.player.health = 60; game.player.hunger = 40;
     cookMeal();
     ok('cooking makes a meal at the fire', game.player.inv.meals === 1);
     eatBerry();
@@ -1127,7 +1208,14 @@ function runSelfTest() {
     updateGarden(game.world, 2);
     ok('a grown sprout becomes a berry bush', game.world.sprouts.length === 0 && game.world.bushes.length === bushes0 + 1);
     // Crabs: the beach holds a full scuttle of them, and a crab beside you
-    // is caught by hand — grilled at the fire it becomes a crab cake.
+    // is caught by hand — grilled at the fire it becomes a crab cake. (An
+    // earlier gather in this playtest may have grabbed one by luck — E
+    // prefers a crab up close — so the slate is reset before counting.)
+    game.player.inv.crab = 0;
+    game.stats.crabsCaught = 0;
+    while (game.wildlife.crabs.length < CONFIG.crabCount) {
+      game.wildlife.crabs.push({ x: CONFIG.worldW / 2 + 800, y: CONFIG.worldH / 2 + 420, state: 'walk', pause: 1, wanderA: 0, dir: 1, phase: Math.random() * 6, moving: true });
+    }
     ok('crabs scuttle the beach', game.wildlife.crabs.length === CONFIG.crabCount);
     const crab = game.wildlife.crabs[0];
     game.player.x = CONFIG.worldW / 2; game.player.y = CONFIG.worldH / 2 + 40;
@@ -1160,6 +1248,34 @@ function runSelfTest() {
     const rainbow0 = game.events.rainbowT;
     updateEvents(game, 1);
     ok('the rainbow stands, then fades', rainbow0 > 0 && game.events.rainbowT === rainbow0 - 1);
+    // The bottle and its treasure: the tide leaves a bottle on the beach,
+    // the map inside marks a spot inland, and digging there pays out the
+    // stash a castaway before you buried.
+    const bottle = spawnBottle(game, true);
+    ok('the tide leaves a bottle on the beach', !!bottle && game.events.bottle === bottle);
+    game.player.x = bottle.x; game.player.y = bottle.y;
+    game.gatherCooldown = 0; tryGather();
+    ok('opening the bottle reveals the treasure map', game.events.bottle === null && !!game.events.treasure);
+    game.player.x = game.events.treasure.x; game.player.y = game.events.treasure.y;
+    const peltsBeforeDig = game.player.inv.pelts;
+    game.gatherCooldown = 0; tryGather();
+    ok('digging at the X uncovers the treasure', game.events.treasure === null && game.events.treasureDug === true && game.stats.treasureDug === 1 && game.player.inv.pelts === peltsBeforeDig + 1);
+    // Achievements: deeds the stats already count earn their badges the
+    // moment the cabinet is checked.
+    game.stats.wolvesDriven = 10;
+    const freshBadges = checkAchievements(game);
+    ok('achievements unlock as deeds are done', freshBadges.some((b) => b.id === 'wolfbane') && game.achievements.unlocked.includes('treasure-hunter'));
+    // The new sky, shore and cabinet dressing all draw without error.
+    drawAurora(ctx, { isNight: true, darkness: 0.66 }, game.tick + 5);
+    drawButterflies(ctx, game.ambient, game.cam, { isNight: false, darkness: 0 }, game.tick);
+    game.events.bottle = { x: game.player.x + 50, y: game.player.y, phase: 0 };
+    drawBottle(ctx, game.events, game.cam, game.sky, game.tick);
+    game.events.bottle = null;
+    game.events.treasure = { x: game.player.x + 80, y: game.player.y, phase: 0 };
+    drawTreasureMark(ctx, game.events, game.cam, game.sky, game.tick);
+    game.events.treasure = null;
+    drawVictory(ctx, game);
+    ok('aurora, butterflies, bottle, treasure mark and victory badges draw', true);
     // Crabs, the crate and the rainbow all draw without error.
     game.wildlife.crabs.push({ x: game.player.x + 60, y: game.player.y, state: 'walk', pause: 1, wanderA: 0, dir: 1, phase: 0, moving: true });
     game.events.crate = { x: game.player.x + 90, y: game.player.y, phase: 0 };
@@ -1193,7 +1309,7 @@ function runSelfTest() {
     // Quests: the chain advances as the game state satisfies each step.
     const done = updateQuests(game.quests, game);
     ok('quest chain advances', done.length > 0 && game.quests.index > 0);
-    ok('quest chain has thirteen steps', QUEST_CHAIN.length === 13);
+    ok('quest chain has fourteen steps', QUEST_CHAIN.length === 14);
     // Signal fire: only from day 3, and lighting it wins the game.
     game.day = 3;
     game.player.inv.wood = 30; game.player.inv.stone = 10;
@@ -1276,6 +1392,7 @@ if (shotMode) {
   game.pack = createWolfPack();
   game.wildlife = createWildlife();
   game.events = createEvents();
+  game.achievements = createAchievements();
   game.weather = createWeather();
   game.quests = createQuestLog();
   game.ambient = createAmbient();

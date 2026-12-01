@@ -3,7 +3,8 @@
 // the spot, plant the seeds the berry bushes drop and grow new bushes where
 // you camp, and skin the wolves you drive off — their pelts become a fur cloak
 // that soaks up bites. This file also owns the ambient life: fireflies at
-// night and birds by day, so the isle feels alive even when nothing hunts you.
+// night, birds by day, and butterflies over the flowers, so the isle feels
+// alive even when nothing hunts you.
 // One file, one job: everything you gather beyond wood, stone and berries.
 import { CONFIG } from './config.js';
 import { spawnParticles, addFloater, isOnLand } from './world.js';
@@ -186,10 +187,23 @@ export function createAmbient() {
       speed: 34 + Math.random() * 26, flap: Math.random() * Math.PI * 2,
     });
   }
-  return { flies, birds };
+  // Butterflies work the flowers by day: each keeps to its own patch of
+  // meadow, wandering it in lazy loops, wings in the isle's bright colours.
+  const wingColors = ['#ff9a66', '#ffd23d', '#c99af2', '#7ec8f2', '#ff8a9a', '#fff3b0'];
+  const wings = [];
+  for (let i = 0; i < 6; i++) {
+    const ax = 350 + Math.random() * 1500, ay = 250 + Math.random() * 1000;
+    wings.push({
+      ax, ay, x: ax, y: ay,
+      phase: Math.random() * Math.PI * 2,
+      speed: 0.5 + Math.random() * 0.5,
+      color: wingColors[i % wingColors.length],
+    });
+  }
+  return { flies, birds, wings };
 }
 
-/** Fireflies drift, birds cross the sky; nothing here can hurt the player. */
+/** Fireflies drift, birds cross the sky, butterflies loop their meadows. */
 export function updateAmbient(ambient, dt, tick) {
   for (const f of ambient.flies) {
     f.x += Math.sin(tick * f.speed + f.phase) * 14 * dt;
@@ -199,6 +213,11 @@ export function updateAmbient(ambient, dt, tick) {
     b.x += b.speed * dt;
     b.flap += dt * 9;
     if (b.x > CONFIG.viewW + 40) { b.x = -40; b.y = 60 + Math.random() * 120; }
+  }
+  for (const w of ambient.wings || []) {
+    // A lazy lissajous loop around the anchor, with a bobbing hover.
+    w.x = w.ax + Math.sin(tick * w.speed + w.phase) * 90;
+    w.y = w.ay + Math.sin(tick * w.speed * 1.7 + w.phase * 2) * 46 + Math.sin(tick * 3 + w.phase) * 5;
   }
 }
 
@@ -233,5 +252,36 @@ export function drawBirds(ctx, ambient, sky) {
     ctx.lineTo(b.x, b.y - 2);
     ctx.lineTo(b.x + 9, b.y + flap);
     ctx.stroke();
+  }
+}
+
+/** Butterflies: two bright wings beating over the flowers, a dark body
+ *  between them. Day creatures — when the dark comes down they are gone,
+ *  folded away in the grass until the sun is back. */
+export function drawButterflies(ctx, ambient, cam, sky, tick) {
+  if (sky.isNight || sky.darkness > 0.3) return;
+  for (const w of ambient.wings || []) {
+    const sx = w.x - cam.x;
+    const sy = w.y - cam.y;
+    if (sx < -30 || sx > CONFIG.viewW + 30 || sy < -30 || sy > CONFIG.viewH + 30) continue;
+    // The wings beat fast; the spread narrows to a sliver at the top of
+    // each beat, which is what makes it read as flight and not a sticker.
+    const spread = 0.35 + Math.abs(Math.sin(tick * 11 + w.phase)) * 0.65;
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.fillStyle = 'rgba(0,0,0,0.16)';
+    ctx.beginPath(); ctx.ellipse(0, 16, 7, 2.4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = w.color;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(side * 7 * spread, -2, 7.5 * spread, 4.6, side * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(side * 5.5 * spread, 3.5, 5.5 * spread, 3.6, side * 0.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#2c2118';
+    ctx.beginPath(); ctx.ellipse(0, 0, 1.8, 5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
   }
 }

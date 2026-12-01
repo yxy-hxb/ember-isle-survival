@@ -56,6 +56,18 @@ export function drawMinimap(ctx, game) {
   for (const c of game.wildlife?.crabs || []) dot(c.x, c.y, '#ff7b4d', 2);
   // A washed-up crate glints white on the sand — the dawn's errand.
   if (game.events && game.events.crate) dot(game.events.crate.x, game.events.crate.y, '#ffffff', 3.5);
+  // A message in a bottle glints pale blue beside it — the treasure hunt.
+  if (game.events && game.events.bottle) dot(game.events.bottle.x, game.events.bottle.y, '#bfefff', 3);
+  // And where the bottle's map says dig: a gold X, drawn as an X, not a dot.
+  if (game.events && game.events.treasure) {
+    const tp = worldToMap(game.events.treasure.x, game.events.treasure.y);
+    ctx.strokeStyle = '#ffd23d';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(tp.x - 4, tp.y - 4); ctx.lineTo(tp.x + 4, tp.y + 4);
+    ctx.moveTo(tp.x + 4, tp.y - 4); ctx.lineTo(tp.x - 4, tp.y + 4);
+    ctx.stroke();
+  }
   // Your garden grows in pale green — sprouts you planted yourself.
   for (const s of game.world.sprouts || []) dot(s.x, s.y, '#b8f28a', 2);
   // The dog, in warm amber — a stray to find, or a friend at your heel.

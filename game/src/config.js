@@ -90,6 +90,7 @@ export const CONFIG = {
   bloodMoonChance: 0.35, // from day 3, some nights the moon rises red
   bloodMoonWolfBonus: 2, // a blood moon's pack holds two extra wolves
   crateChance: 0.6, // most dawns, the tide leaves a supply crate on the beach
+  bottleChance: 0.5, // half of dawns, a message in a bottle washes ashore too
   dogFeedRadius: 120, // stand this close to the stray dog and press F to feed it
   dogBarkRadius: 210, // a tamed dog barks any wolf this close into fleeing
   dogBarkScareSec: 1.4, // a barked-at wolf runs for this long

@@ -1,5 +1,5 @@
 // Ember Isle — quests. A shipwrecked survivor needs more than "survive": a chain
-// of thirteen goals turns gathering into a plan and gives the game an ending —
+// of fourteen goals turns gathering into a plan and gives the game an ending —
 // light the signal fire and escape. Each step also shows its live progress, so
 // the next goal is always visible at a glance. One file, one job: the quest
 // chain, its progress, and what completing a step earns.
@@ -18,6 +18,7 @@ export const QUEST_CHAIN = [
   { id: 'boarhunt', title: 'Hunt a wild boar', hint: 'It charges — sidestep the rush, then spear it' },
   { id: 'feast', title: 'Cook a meat feast', hint: 'Roast venison or pork at the fire (C)' },
   { id: 'dog', title: 'Befriend the stray dog', hint: 'Feed it raw meat or pork — stand close, press F' },
+  { id: 'treasure', title: 'Dig up the buried treasure', hint: 'Open the bottle on the beach, then dig at the gold X' },
   { id: 'cloak', title: 'Sew a fur cloak', hint: 'Two wolf pelts at the workbench (B, then 0)' },
   { id: 'escape', title: 'Light the signal fire (Day 3+)', hint: 'B, then 8 — and sail home' },
 ];
@@ -65,6 +66,12 @@ export function questProgress(log, game) {
     return (p.inv.meat || 0) + (p.inv.pork || 0) > 0 ? 'find the stray — then F to feed it' : 'the stray wants meat — hunt first';
   }
   if (quest.id === 'cloak') return p.cloak ? 'cloak worn ✓' : `${Math.min(2, p.inv.pelts || 0)} / 2 pelts`;
+  if (quest.id === 'treasure') {
+    const ev = game.events;
+    if (ev && ev.treasure) return 'the map is open — dig at the gold X!';
+    if (ev && ev.bottle) return 'a bottle glints on the beach — open it (E)';
+    return 'the tide owes you a bottle — walk the beach at dawn';
+  }
   if (quest.id === 'escape') return game.day >= 3 ? 'Day 3 — light it!' : `Day ${game.day} / 3`;
   return '';
 }
@@ -87,6 +94,7 @@ export function updateQuests(log, game) {
     else if (quest.id === 'boarhunt') done = (game.stats.boarhunted || 0) > 0;
     else if (quest.id === 'feast') done = (game.stats.feasts || 0) > 0;
     else if (quest.id === 'dog') done = (game.stats.dogTamed || 0) > 0 || (game.dog && game.dog.tamed);
+    else if (quest.id === 'treasure') done = (game.stats.treasureDug || 0) > 0;
     else if (quest.id === 'cloak') done = p.cloak === true;
     else if (quest.id === 'escape') done = game.state === 'won';
     if (!done) break;
