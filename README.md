@@ -17,8 +17,9 @@ the beach palms, set a fish trap in the pond shallows and let it fish while
 you work, pry open the supply
 crates the tide leaves at dawn, crack the message in a bottle and dig where
 its map marks the X, survive the nights a blood moon rises, watch the aurora
-dance on the clear ones, comb starfish and shells from the dawn sand, earn
-the isle's sixteen achievements, watch
+dance on the clear ones, comb starfish and shells from the dawn sand, gather
+the eggs the wild hens leave in the grass, watch dolphins circle the shore,
+earn the isle's seventeen achievements, watch
 the isle turn to autumn on Day 4, and light
 the signal fire on Day 3 to escape. A complete survival game
 in vanilla JS canvas 2D, all art drawn in code, no network requests, no build step.
@@ -31,12 +32,12 @@ http://localhost:8083) and click or press Enter to start.
 | Input | Action |
 | --- | --- |
 | WASD / Arrow keys | Move |
-| E or mouse click | Gather nearby wood / stone / berries / herbs — fish at the pond with a rod, catch a crab up close, shake a palm for a coconut, empty a fish trap, open a washed-up crate, comb a starfish or shell off the sand, or search your shipwreck |
+| E or mouse click | Gather nearby wood / stone / berries / herbs — fish at the pond with a rod, catch a crab up close, shake a palm for a coconut, empty a fish trap, open a washed-up crate, comb a starfish or shell off the sand, take a hen's egg from the grass, or search your shipwreck |
 | B, then 1–9, 0, T | Build & craft menu (campfire, shelter, torch, workbench, axe, spear, spikes, signal fire, fishing rod, fur cloak, fish trap) |
 | Click the ground | Place the chosen building |
 | Space | Swing torch / spear (drives wolves off, hunts deer and boars) |
 | C | Cook at a campfire: grill a fish, roast venison or pork, grill a crab into a cake, or 2 berries into a meal |
-| Q | Eat the best food you carry (golden fish, roast venison, roast pork, crab cake, grilled fish, meal, coconut, berry) |
+| Q | Eat the best food you carry (golden fish, roast venison, roast pork, crab cake, grilled fish, meal, coconut, egg, berry) |
 | H | Chew a medicinal herb raw (+18 health, no fire needed) |
 | F | Feed the stray dog raw meat or pork — befriend it, and it guards you |
 | G | Plant a berry seed — grow a berry bush of your own where you camp |
@@ -86,6 +87,16 @@ http://localhost:8083) and click or press Enter to start.
   their own two slots in your pack, they glint on your minimap, and five of
   them earn the Beachcomber badge. Seagulls circle the pond and the shores
   above it all, crying now and then over the water.
+- **Hens & eggs**: the isle keeps a flock of its own. Three wild hens scratch
+  the grass clearings for seeds and bugs, pecking as they go — hurry at one
+  and she bursts away half-flying, far too quick and far too dignified to
+  catch. But leave the hens in peace and every little while one lays an
+  **egg** in the grass: walk slowly, look down, press E, and it is yours —
+  eaten with Q for +22 hunger and +6 health, no fire, no cooking, no chase.
+  Found food, the gentlest system on the isle; four eggs earn the Egg Hunter
+  badge, and the hens cluck when you wander close. Out past the waterline,
+  two **dolphins** circle the shore all day, porpoising — a fin, a leap, a
+  splash — the sea's proof it is as alive as the land.
 - **Fishing**: the pond is a resource, not decoration. Craft a fishing rod at
   the workbench (B, then 9), stand at the water's edge and press E — a caught
   fish grills at the campfire into a fine meal (+50 hunger, +15 health). And
@@ -136,11 +147,11 @@ http://localhost:8083) and click or press Enter to start.
   castaway before you buried is yours: a wolf pelt, herbs and berries,
   and +80 score. One hunt at a time — and if the treasure quest is the one
   on your tracker, the tide is guaranteed to deliver its bottle.
-- **Achievements**: sixteen badges hang in a cabinet the end screens draw:
+- **Achievements**: seventeen badges hang in a cabinet the end screens draw:
   Pathfinder and Master of the Isle for the quest chain, Wolfbane, Deer
   Hunter, Boar Slayer and Crab Catcher for the hunt, Beachcomber for the
   treasures the tide leaves in the sand, Coconut Cracker for
-  the palms, Green Thumb for the
+  the palms, Egg Hunter for the hens' leavings, Green Thumb for the
   garden, Best Friend for the dog, Golden Touch for the pond's rarest
   catch, Patient Fisher for letting a trap do the fishing, Salvager for the crates, Treasure Hunter for the dig, Blood Moon
   Survivor for standing at dawn after the red moon, and Autumn Witness
@@ -163,21 +174,21 @@ http://localhost:8083) and click or press Enter to start.
   drift and sway to the ground. The longer you survive, the more the isle
   itself changes around you.
 - **Scoring**: every run is scored — days survived, wolves driven off, deer
-  and boars hunted, crabs caught, starfish and shells combed up, coconuts shaken down, fish trapped,
+  and boars hunted, crabs caught, starfish and shells combed up, coconuts shaken down, eggs gathered, fish trapped,
   crates opened, treasure dug up, a dog befriended, seeds
   planted, golden fish caught, achievements unlocked, things
   built and cooked, quests finished — and the end screens award a rank from
   DRIFTWOOD to ISLE LEGEND.
 - **Dawn**: survive the night and the day counter ticks up. Rest near a shelter
   to slowly heal. Starving drains health, so keep eating berries.
-- **Quests**: a sixteen-step chain (gather → campfire → drive off a wolf →
+- **Quests**: a seventeen-step chain (gather → campfire → drive off a wolf →
   workbench + axe → spear → hunt a deer → cook a meal → set a fish trap →
-  catch a crab → crack a coconut → hunt
+  catch a crab → crack a coconut → gather a hen's egg → hunt
   a boar → cook a
   meat feast → befriend the stray dog → dig up the buried treasure → fur cloak → signal fire) turns
   gathering into a plan, and each step shows its live progress and steadies
   you (+10 health). A gold arrow over the current target — tree, deer, boar,
-  crab, coconut palm, the stray dog itself, or the bottle and its X — teaches the first minute by itself.
+  crab, coconut palm, a waiting egg or its hen, the stray dog itself, or the bottle and its X — teaches the first minute by itself.
 - **Escape**: build the signal fire on Day 3 or later and light it — rescue is
   coming, and the game is won.
 
@@ -224,15 +235,16 @@ working the shallows beside you — its catch of two already waiting in the
 bubble over it — butterflies over
 the flowers, the bottle's gold X glittering on the shore, a crab on the
 pond's shore, the deer herd
-grazing the bank and a boar rooting at the treeline, night defence against
+grazing the bank and a boar rooting at the treeline, a hen scratching the
+pond's bank with her egg in the grass beside her, night defence against
 the alpha and the pack under a risen blood moon — the moon itself burning
 red — with the dog asleep by the fire under fireflies, and
 the rescue ending — the isle in autumn gold on Day 4 — with its score, its
-rank, and the eleven achievement badges the run earned lined up beneath. The
+rank, and the twelve achievement badges the run earned lined up beneath. The
 `?shot=dusk|day|night|won` debug hook stages each scene from live gameplay
 state for the camera (`?shot=title|over` stage the title and game-over
 screens the same way). Open `?autotest=1` in a browser for the scripted
-playtest — it prints 106 PASS lines into `#test-result`.
+playtest — it prints 113 PASS lines into `#test-result`.
 
 ## Structure
 
@@ -248,7 +260,7 @@ playtest — it prints 106 PASS lines into `#test-result`.
 - `game/src/config.js` — every tuning number in one place.
 - `game/src/wolves.js` — wolf spawning, stalking, firelight fear, torch hits.
 - `game/src/crafting.js` — recipes: workbench tools, rod and cloak, cooking, spike traps.
-- `game/src/quests.js` — the sixteen-step quest chain, live progress, the escape goal.
+- `game/src/quests.js` — the seventeen-step quest chain, live progress, the escape goal.
 - `game/src/wildlife.js` — the deer herd (grazing, bolting, bedding down,
   hunting, dropped venison), the wild boars (rooting, the wind-up, the
   charge, dropped pork), and the beach crabs (sideways scuttling, the zigzag
@@ -256,10 +268,14 @@ playtest — it prints 106 PASS lines into `#test-result`.
 - `game/src/forage.js` — fishing (and the golden fish), the fish traps that
   fish the shallows on their own, medicinal herbs,
   berry seeds and the garden you plant yourself, wolf pelts and the fur
-  cloak, plus ambient life: fireflies at night, birds, seagulls and butterflies by day.
+  cloak, plus ambient life: fireflies at night, birds, seagulls, butterflies
+  and dolphins by day.
+- `game/src/hens.js` — the isle's own flock: wild hens scratching the
+  grass (pecking, wandering, bursting away from trouble), the eggs they
+  lay, and gathering one up.
 - `game/src/beach.js` — beachcombing: the starfish and shells the tide
   leaves in the sand at dawn, combing them up, and how they glint.
-- `game/src/achievements.js` — the sixteen badges: what earns each one,
+- `game/src/achievements.js` — the seventeen badges: what earns each one,
   the moment it unlocks, and the cabinet the end screens draw.
 - `game/src/companion.js` — the stray dog: feeding it meat to befriend it,
   following, barking wolves off the camp, digging up finds, sleeping by

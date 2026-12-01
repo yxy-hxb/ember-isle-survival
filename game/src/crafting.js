@@ -87,7 +87,7 @@ export function cookMealAtFire(player, world) {
 
 /** Eat the best food you carry: the golden fish first — the richest catch on
  *  the isle — then roast venison, roast pork, a crab cake, grilled fish,
- *  a meal, a coconut, a berry. */
+ *  a meal, a honeycomb, a coconut, a hen's egg, a berry. */
 export function eatBestFood(player) {
   if ((player.inv.golden || 0) > 0) {
     player.inv.golden -= 1;
@@ -125,11 +125,23 @@ export function eatBestFood(player) {
     player.health = Math.min(CONFIG.healthMax, player.health + CONFIG.mealHeal);
     return { kind: 'meal', food: CONFIG.mealFood };
   }
+  if ((player.inv.honey || 0) > 0) {
+    player.inv.honey -= 1;
+    player.hunger = Math.min(CONFIG.hungerMax, player.hunger + CONFIG.honeyFood);
+    player.health = Math.min(CONFIG.healthMax, player.health + CONFIG.honeyHeal);
+    return { kind: 'honey', food: CONFIG.honeyFood };
+  }
   if ((player.inv.coconut || 0) > 0) {
     player.inv.coconut -= 1;
     player.hunger = Math.min(CONFIG.hungerMax, player.hunger + CONFIG.coconutFood);
     player.health = Math.min(CONFIG.healthMax, player.health + CONFIG.coconutHeal);
     return { kind: 'coconut', food: CONFIG.coconutFood };
+  }
+  if ((player.inv.eggs || 0) > 0) {
+    player.inv.eggs -= 1;
+    player.hunger = Math.min(CONFIG.hungerMax, player.hunger + CONFIG.eggFood);
+    player.health = Math.min(CONFIG.healthMax, player.health + CONFIG.eggHeal);
+    return { kind: 'egg', food: CONFIG.eggFood };
   }
   if (player.inv.berries > 0) {
     player.inv.berries -= 1;

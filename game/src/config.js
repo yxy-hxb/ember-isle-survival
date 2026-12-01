@@ -97,6 +97,17 @@ export const CONFIG = {
   crabRespawnSec: 10, // a new crab scuttles in a while after one is caught
   crabFood: 55, // a grilled crab cake: between grilled fish (50) and pork (58)
   crabHeal: 16, // and it heals between grilled fish (15) and roast pork (18)
+  henCount: 3, // wild hens scratching the grass, replaced by no one — they are the isle's own
+  henWanderSpeed: 26, // a hen's scratching amble across the grass
+  henFleeRadius: 80, // come this close and the hen bursts away, wings half-open
+  henFleeSpeed: 138, // a burst of hen is quick — but she tires and settles again
+  eggLaySec: 55, // a contented hen lays about an egg a minute
+  eggMax: 4, // the grass holds at most four unclaimed eggs at once
+  eggFood: 22, // an egg: a small meal, no fire, no cooking — found food
+  eggHeal: 6, // and it steadies you a little, like all fresh food does
+  honeyFood: 40, // a honeycomb: the sweetest found food — richer than a coconut, short of a cooked meal
+  honeyHeal: 12, // and it heals like a meal does; the hive asks patience, not fire
+  hiveRegrowSec: 55, // an emptied hive is heavy with comb again in under a minute
   bloodMoonChance: 0.35, // from day 3, some nights the moon rises red
   bloodMoonWolfBonus: 2, // a blood moon's pack holds two extra wolves
   crateChance: 0.6, // most dawns, the tide leaves a supply crate on the beach
