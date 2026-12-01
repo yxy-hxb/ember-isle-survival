@@ -8,16 +8,33 @@
 // Serve it locally with `node serve.ts`, then open http://localhost:8083.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+// Before you hand it in, `node main.ts --verify` checks the entry is whole
+// (every script index.html loads, every module import resolves, every
+// screenshot a real PNG or JPEG under the cap) and exits 1 listing what broke.
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
 import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTES, INDEX_HTML_MAX_BYTES, type DossierCaps } from './vendor/makefun-game.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+
+// --verify checks the entry before anything is copied: a missing module or a
+// broken import is only found at grading time otherwise, which is too late.
+// It writes nothing and exits 0 when the entry is whole, 1 with the list.
+if (process.argv.includes('--verify')) {
+  const problems = verifyEntry(here);
+  if (problems.length === 0) {
+    console.log('verify: Ember Isle is whole — index, modules, imports and screenshots all check out.');
+    process.exit(0);
+  }
+  console.error(`verify: ${problems.length} problem(s) found:`);
+  for (const problem of problems) console.error(`  - ${problem}`);
+  process.exit(1);
+}
 
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
@@ -178,4 +195,85 @@ function refusalReport(dir: string, root: 'game' | 'app', caps: DossierCaps, err
     ...found.map((line) => `  ${line}`),
     `(buildDossier stopped at the first it met: ${err.message})`,
   ].join('\n');
+}
+
+// ---- preflight: what `node main.ts --verify` checks ----
+
+/**
+ * Every way this entry can be broken before it is handed in, one line each.
+ * It reads the source tree beside main.ts (`rootDir`): the page index.html,
+ * every ES module under game/src/, and the screenshots. It never writes.
+ * Returns an empty list when the entry is whole.
+ */
+function verifyEntry(rootDir: string): string[] {
+  const problems: string[] = [];
+  const gameDir = join(rootDir, 'game');
+  const srcDir = join(gameDir, 'src');
+  const shotsDir = join(rootDir, 'screenshots');
+
+  // The page: it must exist, load at least one script, and every script it
+  // loads must be a file on disk.
+  const indexPath = join(gameDir, 'index.html');
+  if (!existsSync(indexPath)) {
+    problems.push('game/index.html is missing');
+  } else {
+    const html = readFileSync(indexPath, 'utf8');
+    const scripts = [...html.matchAll(/<script[^>]+src=["']([^"']+)["']/g)].map((m) => m[1]!);
+    if (scripts.length === 0) problems.push('game/index.html loads no script');
+    for (const src of scripts) {
+      if (!existsSync(join(gameDir, src))) problems.push(`game/index.html loads ${src}, which does not exist`);
+    }
+  }
+
+  // The modules: every .js file under game/src/ must be non-empty, and every
+  // relative import inside one must resolve to a file on disk.
+  if (!existsSync(srcDir)) {
+    problems.push('game/src/ is missing');
+  } else {
+    const modules: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const path = join(dir, entry.name);
+        if (entry.isDirectory()) walk(path);
+        else if (entry.name.endsWith('.js')) modules.push(path);
+      }
+    };
+    walk(srcDir);
+    if (modules.length === 0) problems.push('game/src/ holds no JavaScript');
+    for (const mod of modules) {
+      const rel = relative(rootDir, mod);
+      const text = readFileSync(mod, 'utf8');
+      if (text.trim().length === 0) problems.push(`${rel} is empty`);
+      for (const spec of [...text.matchAll(/from\s+['"](\.[^'"]+)['"]/g)].map((m) => m[1]!)) {
+        const target = join(mod.slice(0, mod.lastIndexOf('/')), spec);
+        if (!existsSync(target)) problems.push(`${rel} imports ${spec}, which does not exist`);
+      }
+    }
+  }
+
+  // The screenshots: 3 or 4, each a real PNG or JPEG under the 256 KiB cap.
+  // The first by name is the cover, so a broken cover breaks the whole entry.
+  if (!existsSync(shotsDir)) {
+    problems.push('screenshots/ is missing');
+  } else {
+    const shots = readdirSync(shotsDir).filter((name) => !name.startsWith('.')).sort();
+    if (shots.length < 3) problems.push(`screenshots/ holds ${shots.length} image(s); the entry needs at least 3`);
+    if (shots.length > 4) problems.push(`screenshots/ holds ${shots.length} images; the entry allows at most 4`);
+    const pngMagic = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    for (const name of shots) {
+      const path = join(shotsDir, name);
+      if (lstatSync(path).size > 262144) problems.push(`screenshots/${name} is over 256 KiB`);
+      const head = Buffer.alloc(8);
+      const fd = openSync(path, 'r');
+      try {
+        readSync(fd, head, 0, 8, 0);
+      } finally {
+        closeSync(fd);
+      }
+      const isPng = head.equals(pngMagic);
+      const isJpeg = head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
+      if (!isPng && !isJpeg) problems.push(`screenshots/${name} is neither a PNG nor a JPEG`);
+    }
+  }
+  return problems;
 }
