@@ -20,8 +20,9 @@ its map marks the X, survive the nights a blood moon rises, watch the aurora
 dance on the clear ones, comb starfish and shells from the dawn sand, gather
 the eggs the wild hens leave in the grass, take honey from the wild hive
 in the west tree, pick the red mushrooms that ring the south grass,
+soak in the hot spring that steams in the east grass,
 watch dolphins circle the shore,
-earn the isle's nineteen achievements, watch
+earn the isle's twenty achievements, watch
 the isle turn to autumn on Day 4, and light
 the signal fire on Day 3 to escape. A complete survival game
 in vanilla JS canvas 2D, all art drawn in code, no network requests, no build step.
@@ -119,6 +120,16 @@ http://localhost:8083) and click or press Enter to start.
   one that wakes the ring. After dark the ripe caps glow a faint
   sea-green and shed the odd spore, the isle's smallest lamps. Five
   caps earn the Forager badge, and every cap is +14 score.
+- **The hot spring**: east of the landing the ground breathes — warm
+  water wells up into a ring of grey river boulders, milky turquoise,
+  with slow ripple rings breathing out from the middle and three wisps
+  of steam forever climbing off the surface. It asks nothing: no E, no
+  fire, no chasing. Stand in the water and the warmth mends you at
+  +2.4 health a second, steadier than resting at a shelter, while the
+  spring counts your soaked seconds — five finish the quest step,
+  twenty-five earn the Warm Bath badge, and every second is +2 score.
+  After dark the water keeps a faint teal glow, the isle's warmest
+  lamp. It is the one place where standing still is the strategy.
 - **Fishing**: the pond is a resource, not decoration. Craft a fishing rod at
   the workbench (B, then 9), stand at the water's edge and press E — a caught
   fish grills at the campfire into a fine meal (+50 hunger, +15 health). And
@@ -169,12 +180,13 @@ http://localhost:8083) and click or press Enter to start.
   castaway before you buried is yours: a wolf pelt, herbs and berries,
   and +80 score. One hunt at a time — and if the treasure quest is the one
   on your tracker, the tide is guaranteed to deliver its bottle.
-- **Achievements**: nineteen badges hang in a cabinet the end screens draw:
+- **Achievements**: twenty badges hang in a cabinet the end screens draw:
   Pathfinder and Master of the Isle for the quest chain, Wolfbane, Deer
   Hunter, Boar Slayer and Crab Catcher for the hunt, Beachcomber for the
   treasures the tide leaves in the sand, Coconut Cracker for
   the palms, Egg Hunter for the hens' leavings, Beekeeper for the hive's
-  honey, Forager for the mushroom ring's caps, Green Thumb for the
+  honey, Forager for the mushroom ring's caps, Warm Bath for the hot
+  spring's long soak, Green Thumb for the
   garden, Best Friend for the dog, Golden Touch for the pond's rarest
   catch, Patient Fisher for letting a trap do the fishing, Salvager for the crates, Treasure Hunter for the dig, Blood Moon
   Survivor for standing at dawn after the red moon, and Autumn Witness
@@ -197,22 +209,22 @@ http://localhost:8083) and click or press Enter to start.
   drift and sway to the ground. The longer you survive, the more the isle
   itself changes around you.
 - **Scoring**: every run is scored — days survived, wolves driven off, deer
-  and boars hunted, crabs caught, starfish and shells combed up, coconuts shaken down, eggs gathered, honey taken, mushrooms picked, fish trapped,
+  and boars hunted, crabs caught, starfish and shells combed up, coconuts shaken down, eggs gathered, honey taken, mushrooms picked, seconds soaked in the spring, fish trapped,
   crates opened, treasure dug up, a dog befriended, seeds
   planted, golden fish caught, achievements unlocked, things
   built and cooked, quests finished — and the end screens award a rank from
   DRIFTWOOD to ISLE LEGEND.
 - **Dawn**: survive the night and the day counter ticks up. Rest near a shelter
   to slowly heal. Starving drains health, so keep eating berries.
-- **Quests**: a nineteen-step chain (gather → campfire → drive off a wolf →
+- **Quests**: a twenty-step chain (gather → campfire → drive off a wolf →
   workbench + axe → spear → hunt a deer → cook a meal → set a fish trap →
   catch a crab → crack a coconut → gather a hen's egg → take honey from the
-  hive → pick a wild mushroom → hunt
+  hive → pick a wild mushroom → bathe in the hot spring → hunt
   a boar → cook a
   meat feast → befriend the stray dog → dig up the buried treasure → fur cloak → signal fire) turns
   gathering into a plan, and each step shows its live progress and steadies
   you (+10 health). A gold arrow over the current target — tree, deer, boar,
-  crab, coconut palm, a waiting egg or its hen, the hive tree, the mushroom ring, the stray dog itself, or the bottle and its X — teaches the first minute by itself.
+  crab, coconut palm, a waiting egg or its hen, the hive tree, the mushroom ring, the hot spring, the stray dog itself, or the bottle and its X — teaches the first minute by itself.
 - **Escape**: build the signal fire on Day 3 or later and light it — rescue is
   coming, and the game is won.
 
@@ -265,11 +277,11 @@ mushrooms standing in the south grass, night defence against
 the alpha and the pack under a risen blood moon — the moon itself burning
 red — with the dog asleep by the fire under fireflies, and
 the rescue ending — the isle in autumn gold on Day 4 — with its score, its
-rank, and the fourteen achievement badges the run earned lined up beneath. The
+rank, and the fifteen achievement badges the run earned lined up beneath. The
 `?shot=dusk|day|night|won` debug hook stages each scene from live gameplay
 state for the camera (`?shot=title|over` stage the title and game-over
 screens the same way). Open `?autotest=1` in a browser for the scripted
-playtest — it prints 128 PASS lines into `#test-result`.
+playtest — it prints 133 PASS lines into `#test-result`.
 
 ## Structure
 
@@ -285,7 +297,7 @@ playtest — it prints 128 PASS lines into `#test-result`.
 - `game/src/config.js` — every tuning number in one place.
 - `game/src/wolves.js` — wolf spawning, stalking, firelight fear, torch hits.
 - `game/src/crafting.js` — recipes: workbench tools, rod and cloak, cooking, spike traps.
-- `game/src/quests.js` — the nineteen-step quest chain, live progress, the escape goal.
+- `game/src/quests.js` — the twenty-step quest chain, live progress, the escape goal.
 - `game/src/wildlife.js` — the deer herd (grazing, bolting, bedding down,
   hunting, dropped venison), the wild boars (rooting, the wind-up, the
   charge, dropped pork), and the beach crabs (sideways scuttling, the zigzag
@@ -304,9 +316,12 @@ playtest — it prints 128 PASS lines into `#test-result`.
 - `game/src/shrooms.js` — the mushroom ring south of the landing: the
   red caps that stand in the moss, the rain that wakes them three times
   faster, picking one, and how the ring glows after dark.
+- `game/src/spring.js` — the hot spring east of the landing: the
+  boulder-ringed pool, its steam and ripples, the mending a standing
+  survivor soaks up, and the seconds it counts.
 - `game/src/beach.js` — beachcombing: the starfish and shells the tide
   leaves in the sand at dawn, combing them up, and how they glint.
-- `game/src/achievements.js` — the nineteen badges: what earns each one,
+- `game/src/achievements.js` — the twenty badges: what earns each one,
   the moment it unlocks, and the cabinet the end screens draw.
 - `game/src/companion.js` — the stray dog: feeding it meat to befriend it,
   following, barking wolves off the camp, digging up finds, sleeping by
