@@ -11,6 +11,7 @@ import { createWeather, updateWeather, strikeLightning } from './weather.js';
 import { createAmbient, updateAmbient, drawFireflies, drawBirds, drawButterflies, drawGulls, drawDolphins, nearPond, tryFish, useHerb, dropPelt, collectPelts, biteAfterCloak, plantSeed, updateGarden, drawSprouts, nearestTrap, trapInShallows, updateTraps, collectTrap, drawTraps } from './forage.js';
 import { createBeach, spawnBeachTreasures, nearestBeachTreasure, collectBeachTreasure, drawBeachTreasures } from './beach.js';
 import { createHens, updateHens, nearestEgg, collectEgg, drawHens } from './hens.js';
+import { createHive, updateHive, harvestHoney, drawHive } from './bees.js';
 import { createWildlife, updateWildlife, swingAtDeer, settleDeer, collectMeats, swingAtBoars, settleBoars, collectPorks, drawDeer, drawMeats, drawBoars, drawPorks, nearestCrab, catchCrab, drawCrabs } from './wildlife.js';
 import { createEvents, rollBloodMoon, spawnCrate, openCrate, spawnBottle, pickupBottle, digTreasure, startRainbow, updateEvents, drawCrate, drawBottle, drawTreasureMark, drawRainbow } from './events.js';
 import { createAchievements, checkAchievements } from './achievements.js';
@@ -51,6 +52,7 @@ export const game = {
   events: null, // the isle's own surprises: blood moons, washed-up crates, rainbows
   beach: null, // the tide's small treasures: starfish and shells in the sand
   hens: null, // the isle's own flock: wild hens, and the eggs they leave in the grass
+  hive: null, // the wild hive in the west tree: honey for whoever comes back to it
   achievements: null, // the cabinet of badges this run has earned
   weather: null,
   quests: null,
@@ -61,7 +63,7 @@ export const game = {
   buildOpen: false,
   buildChoice: null,
   toasts: [],
-  stats: { gathered: 0, gatheredWood: 0, built: 0, wolvesDriven: 0, eaten: 0, cooked: 0, fished: 0, herbsUsed: 0, hunted: 0, boarhunted: 0, feasts: 0, golden: 0, dogTamed: 0, seedsPlanted: 0, crabsCaught: 0, cratesOpened: 0, treasureDug: 0, bloodMoons: 0, coconuts: 0, trapFish: 0, starfish: 0, shells: 0, eggs: 0 },
+  stats: { gathered: 0, gatheredWood: 0, built: 0, wolvesDriven: 0, eaten: 0, cooked: 0, fished: 0, herbsUsed: 0, hunted: 0, boarhunted: 0, feasts: 0, golden: 0, dogTamed: 0, seedsPlanted: 0, crabsCaught: 0, cratesOpened: 0, treasureDug: 0, bloodMoons: 0, coconuts: 0, trapFish: 0, starfish: 0, shells: 0, eggs: 0, honey: 0 },
   tick: 0,
   swingCooldown: 0,
   gatherCooldown: 0,
@@ -76,7 +78,7 @@ try { game.bestDays = Number(localStorage.getItem('ember-isle-best') || 0) || 0;
 function newPlayer(x, y) {
   return {
     x, y, health: CONFIG.healthMax, hunger: 80,
-    inv: { wood: 0, stone: 0, berries: 2, meals: 0, fish: 0, herbs: 0, pelts: 0, grilled: 0, meat: 0, roast: 0, pork: 0, porkchop: 0, golden: 0, seeds: 0, crab: 0, crabcake: 0, coconut: 0, starfish: 0, shells: 0, eggs: 0 },
+    inv: { wood: 0, stone: 0, berries: 2, meals: 0, fish: 0, herbs: 0, pelts: 0, grilled: 0, meat: 0, roast: 0, pork: 0, porkchop: 0, golden: 0, seeds: 0, crab: 0, crabcake: 0, coconut: 0, starfish: 0, shells: 0, eggs: 0, honey: 0 },
     torch: false, axe: false, spear: false, rod: false, cloak: false,
     moving: false, faceX: 1, faceY: 0,
     swingT: 0, swingAngle: 0, hurtT: 0,
@@ -91,6 +93,7 @@ function startGame() {
   game.events = createEvents();
   game.beach = createBeach();
   game.hens = createHens();
+  game.hive = createHive();
   game.achievements = createAchievements();
   game.weather = createWeather();
   game.quests = createQuestLog();
@@ -102,7 +105,7 @@ function startGame() {
   game.buildOpen = false;
   game.buildChoice = null;
   game.toasts = [];
-  game.stats = { gathered: 0, gatheredWood: 0, built: 0, wolvesDriven: 0, eaten: 0, cooked: 0, fished: 0, herbsUsed: 0, hunted: 0, boarhunted: 0, feasts: 0, golden: 0, dogTamed: 0, seedsPlanted: 0, crabsCaught: 0, cratesOpened: 0, treasureDug: 0, bloodMoons: 0, coconuts: 0, trapFish: 0, starfish: 0, shells: 0, eggs: 0 };
+  game.stats = { gathered: 0, gatheredWood: 0, built: 0, wolvesDriven: 0, eaten: 0, cooked: 0, fished: 0, herbsUsed: 0, hunted: 0, boarhunted: 0, feasts: 0, golden: 0, dogTamed: 0, seedsPlanted: 0, crabsCaught: 0, cratesOpened: 0, treasureDug: 0, bloodMoons: 0, coconuts: 0, trapFish: 0, starfish: 0, shells: 0, eggs: 0, honey: 0 };
   game.frozenTime = false;
   game.fishCooldown = 0;
   game.winTimer = 0;
@@ -232,6 +235,17 @@ function tryGather() {
       game.gatherCooldown = 0.28;
       sfx.gather();
       if (game.stats.eggs === 1) toast('🥚 A hen\'s egg, still warm! Eat it with Q — found food, no fire needed.');
+    }
+    return;
+  }
+  // The wild hive in the west tree: a comb hangs heavy from the branch,
+  // and E beneath the tree takes it — the isle's sweetest found food.
+  if (game.hive && game.hive.honey > 0
+    && Math.hypot(game.hive.x - p.x, game.hive.y - p.y) < CONFIG.gatherRange) {
+    if (harvestHoney(game)) {
+      game.gatherCooldown = 0.28;
+      sfx.treasure();
+      if (game.stats.honey === 1) toast('🍯 Honey from the wild hive! Eat it with Q — the bees will refill the comb.');
     }
     return;
   }
@@ -389,7 +403,7 @@ function eatBerry() {
   const meal = eatBestFood(p);
   if (!meal) { toast('Nothing to eat — gather berries from bushes.'); return; }
   game.stats.eaten += 1;
-  const color = meal.kind === 'golden' ? '#ffd23d' : meal.kind === 'roast' ? '#ffb27a' : meal.kind === 'pork' ? '#ffb0c8' : meal.kind === 'crabcake' ? '#ff9a66' : meal.kind === 'grilled' ? '#7ec8f2' : meal.kind === 'meal' ? '#ffb347' : meal.kind === 'coconut' ? '#d8b36a' : meal.kind === 'egg' ? '#ffe9a8' : '#ff8a9a';
+  const color = meal.kind === 'golden' ? '#ffd23d' : meal.kind === 'roast' ? '#ffb27a' : meal.kind === 'pork' ? '#ffb0c8' : meal.kind === 'crabcake' ? '#ff9a66' : meal.kind === 'grilled' ? '#7ec8f2' : meal.kind === 'meal' ? '#ffb347' : meal.kind === 'honey' ? '#ffcf4d' : meal.kind === 'coconut' ? '#d8b36a' : meal.kind === 'egg' ? '#ffe9a8' : '#ff8a9a';
   addFloater(game.world, p.x, p.y - 34, `+${meal.food} HUNGER`, color);
   sfx.eat();
 }
@@ -721,6 +735,9 @@ function update(dt) {
       && game.hens.hens.some((h) => Math.hypot(h.x - game.player.x, h.y - game.player.y) < 280)) sfx.cluck();
   }
 
+  // The hive: an emptied comb refills while the colony hums on.
+  if (game.hive) updateHive(game, dt);
+
   // Weather: rain squalls water the berries and dim the fires; from day 3 a
   // squall can turn into a thunderstorm, and lightning splits the sky.
   const weatherEvent = updateWeather(game.weather, dt, game.day, game.world);
@@ -778,6 +795,7 @@ function render() {
   drawBoars(ctx, game.wildlife, game.cam, sky, game.tick);
   drawCrabs(ctx, game.wildlife, game.cam, sky, game.tick);
   drawHens(ctx, game.hens, game.cam, sky, game.tick);
+  drawHive(ctx, game.hive, game.world, game.cam, sky, game.tick);
   drawDog(ctx, game.dog, game.cam, sky, game.tick);
   drawPlayer(ctx, game.player, game.cam, sky, game.tick);
   if (game.ambient) drawFireflies(ctx, game.ambient, game.cam, sky, game.tick);
@@ -878,7 +896,7 @@ function stageCamp(p, opts = {}) {
   p.inv.fish = 2; p.inv.herbs = 1; p.inv.pelts = 1; p.inv.grilled = 1;
   p.inv.meat = 1; p.inv.roast = 1; p.inv.pork = 1; p.inv.porkchop = 1; p.inv.golden = 1; p.inv.seeds = 2;
   p.inv.crab = 1; p.inv.crabcake = 1; p.inv.coconut = 2;
-  p.inv.starfish = 1; p.inv.shells = 2; p.inv.eggs = 2;
+  p.inv.starfish = 1; p.inv.shells = 2; p.inv.eggs = 2; p.inv.honey = 1;
   p.torch = true; p.axe = true; p.spear = true; p.rod = true; p.cloak = true;
   game.world.fires.push({ x: p.x + 150, y: p.y - 40 });
   // The hearth's breath: a still column of smoke over the campfire, seeded
@@ -1117,13 +1135,14 @@ function stageShot(mode) {
     game.world.signals[0].lit = true;
     game.world.signals[0].x = p.x + 200; game.world.signals[0].y = p.y - 80;
     p.x = game.world.signals[0].x - 90; p.y = game.world.signals[0].y + 60;
-    game.quests.index = 17; game.quests.done = ['gather', 'fire', 'defend', 'workbench', 'spear', 'hunt', 'cook', 'trap', 'crab', 'coconut', 'egg', 'boarhunt', 'feast', 'dog', 'treasure', 'cloak', 'escape'];
+    game.quests.index = 18; game.quests.done = ['gather', 'fire', 'defend', 'workbench', 'spear', 'hunt', 'cook', 'trap', 'crab', 'coconut', 'egg', 'honey', 'boarhunt', 'feast', 'dog', 'treasure', 'cloak', 'escape'];
     game.stats.wolvesDriven = 6;
+    game.stats.honey = 3;
     game.stats.treasureDug = 1;
     if (game.events) game.events.treasureDug = true;
-    // The cabinet this run filled: twelve badges on the victory screen.
+    // The cabinet this run filled: thirteen badges on the victory screen.
     if (game.achievements) {
-      game.achievements.unlocked = ['pathfinder', 'isle-master', 'wolfbane', 'deer-hunter', 'boar-slayer', 'crab-catcher', 'beachcomber', 'green-thumb', 'best-friend', 'treasure-hunter', 'patient-fisher', 'egg-hunter'];
+      game.achievements.unlocked = ['pathfinder', 'isle-master', 'wolfbane', 'deer-hunter', 'boar-slayer', 'crab-catcher', 'beachcomber', 'green-thumb', 'best-friend', 'treasure-hunter', 'patient-fisher', 'egg-hunter', 'beekeeper'];
     }
     game.state = 'won';
     // The dog that shared the isle with you, waiting out the rescue too.
@@ -1505,6 +1524,26 @@ function runSelfTest() {
     drawHens(ctx, game.hens, game.cam, game.sky, game.tick);
     drawDolphins(ctx, game.ambient, game.cam, { isNight: false, darkness: 0 }, game.tick);
     ok('hens, eggs and dolphins draw', game.ambient.dolphins.length === 2);
+    // The wild hive: a comb hangs heavy in the west tree from the first
+    // morning — taken with E, eaten with Q, and refilled by the bees.
+    ok('a wild hive hangs heavy in the west tree', !!game.hive && game.hive.honey === 1);
+    game.hens.eggs.length = 0; // no egg may claim the key at the hive tree
+    game.player.x = game.hive.x; game.player.y = game.hive.y;
+    game.gatherCooldown = 0; tryGather();
+    ok('honey is taken from the hive by hand', game.player.inv.honey === 1 && game.stats.honey === 1 && game.hive.honey === 0);
+    game.gatherCooldown = 0; tryGather();
+    ok('an emptied hive gives no second comb', game.player.inv.honey === 1 && game.stats.honey === 1);
+    updateHive(game, CONFIG.hiveRegrowSec + 1);
+    ok('the bees refill the comb with time', game.hive.honey === 1);
+    game.gatherCooldown = 0; tryGather();
+    ok('a refilled hive pays out again', game.player.inv.honey === 2 && game.stats.honey === 2);
+    game.player.inv.golden = 0; game.player.inv.roast = 0; game.player.inv.porkchop = 0;
+    game.player.inv.crabcake = 0; game.player.inv.grilled = 0; game.player.inv.meals = 0;
+    game.player.hunger = 30; game.player.health = 50;
+    eatBerry();
+    ok('eating honey restores hunger and health', game.player.hunger === 30 + CONFIG.honeyFood && game.player.health === 50 + CONFIG.honeyHeal && game.player.inv.honey === 1);
+    drawHive(ctx, game.hive, game.world, game.cam, game.sky, game.tick);
+    ok('the hive, its tree and its bees draw', true);
     // Achievements: deeds the stats already count earn their badges the
     // moment the cabinet is checked.
     game.stats.wolvesDriven = 10;
@@ -1520,6 +1559,9 @@ function runSelfTest() {
     game.stats.eggs = 4;
     const freshBadges4 = checkAchievements(game);
     ok('the egg hunter badge unlocks', freshBadges4.some((b) => b.id === 'egg-hunter'));
+    game.stats.honey = 3;
+    const freshBadges5 = checkAchievements(game);
+    ok('the beekeeper badge unlocks', freshBadges5.some((b) => b.id === 'beekeeper'));
     // The new sky, shore and cabinet dressing all draw without error.
     drawAurora(ctx, { isNight: true, darkness: 0.66 }, game.tick + 5);
     drawButterflies(ctx, game.ambient, game.cam, { isNight: false, darkness: 0 }, game.tick);
@@ -1582,7 +1624,7 @@ function runSelfTest() {
     // Quests: the chain advances as the game state satisfies each step.
     const done = updateQuests(game.quests, game);
     ok('quest chain advances', done.length > 0 && game.quests.index > 0);
-    ok('quest chain has seventeen steps', QUEST_CHAIN.length === 17);
+    ok('quest chain has eighteen steps', QUEST_CHAIN.length === 18);
     // Signal fire: only from day 3, and lighting it wins the game.
     game.day = 3;
     game.player.inv.wood = 30; game.player.inv.stone = 10;
@@ -1667,6 +1709,7 @@ if (shotMode) {
   game.events = createEvents();
   game.beach = createBeach();
   game.hens = createHens();
+  game.hive = createHive();
   game.achievements = createAchievements();
   game.weather = createWeather();
   game.quests = createQuestLog();
