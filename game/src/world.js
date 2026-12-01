@@ -34,7 +34,7 @@ function randomLandPoint(rng) {
 export function createWorld(seed = 20261130) {
   const rng = makeRng(seed);
   const world = {
-    trees: [], rocks: [], bushes: [], fires: [], shelters: [],
+    trees: [], rocks: [], bushes: [], herbs: [], pelts: [], fires: [], shelters: [],
     workbenches: [], spikes: [], signals: [],
     particles: [], floaters: [], flowers: [], palms: [], pond: null,
   };
@@ -49,6 +49,12 @@ export function createWorld(seed = 20261130) {
   for (let i = 0; i < 22; i++) {
     const p = randomLandPoint(rng);
     world.bushes.push({ x: p.x, y: p.y, hp: 3, size: 0.9 + rng() * 0.4, berries: 3 });
+  }
+  // Medicinal herbs: small green-cross plants, scattered thinly so finding one
+  // feels like a find. One gather each; rain grows them back.
+  for (let i = 0; i < 12; i++) {
+    const p = randomLandPoint(rng);
+    world.herbs.push({ x: p.x, y: p.y, hp: 1, size: 0.9 + rng() * 0.3 });
   }
   // A rich clearing around the spawn point, so the first 30 seconds are dense:
   // trees, rocks and bushes all within a short walk, not a long empty hike.
@@ -88,6 +94,7 @@ export function nearestResource(world, x, y, maxDist) {
   consider(world.trees, 'tree');
   consider(world.rocks, 'rock');
   consider(world.bushes, 'bush');
+  consider(world.herbs, 'herb');
   return best;
 }
 

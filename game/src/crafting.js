@@ -1,7 +1,9 @@
-// Ember Isle — crafting. Gathering alone will not save you: wood and stone become
-// tools at a workbench, berries become a cooked meal at a campfire, and every
-// craft is a trade — spend one resource to save another. One file, one job:
-// the recipes, what they need, and what they give back.
+// Ember Isle — crafting. Gathering alone will not save you: wood and stone
+// become tools at a workbench, berries become a cooked meal at a campfire,
+// a caught fish becomes grilled fish — the best food on the isle — and two
+// wolf pelts become a fur cloak that soaks up bites. Every craft is a trade:
+// spend one resource to save another. One file, one job: the recipes, what
+// they need, and what they give back.
 import { CONFIG, canAfford, payCost } from './config.js';
 
 /** Every craftable recipe, in the order the build menu shows them. */
@@ -14,6 +16,8 @@ export const RECIPES = [
   { id: 'spear', name: 'SPEAR', desc: 'Long reach, heavy hits', cost: CONFIG.spearCost, needs: 'workbench' },
   { id: 'spikes', name: 'SPIKE TRAP', desc: 'Hurts wolves that step on it', cost: CONFIG.spikeCost, needs: null },
   { id: 'signal', name: 'SIGNAL FIRE', desc: 'Light it on Day 3+ to escape', cost: CONFIG.signalCost, needs: 'day3' },
+  { id: 'rod', name: 'FISHING ROD', desc: 'Fish the pond (E by the water)', cost: CONFIG.rodCost, needs: 'workbench' },
+  { id: 'cloak', name: 'FUR CLOAK', desc: 'Wolf pelts — bites hurt less', cost: CONFIG.cloakCost, needs: 'workbench' },
 ];
 
 /** Can this recipe be crafted right now? Returns a reason when it cannot. */
@@ -23,6 +27,8 @@ export function craftableReason(recipe, inv, world, day) {
   if (recipe.id === 'torch' && inv.torch) return 'You already carry a torch.';
   if (recipe.id === 'axe' && inv.axe) return 'You already carry an axe.';
   if (recipe.id === 'spear' && inv.spear) return 'You already carry a spear.';
+  if (recipe.id === 'rod' && inv.rod) return 'You already carry a fishing rod.';
+  if (recipe.id === 'cloak' && inv.cloak) return 'You already wear a fur cloak.';
   if (!canAfford(inv, recipe.cost)) return `Needs ${Object.entries(recipe.cost).map(([k, v]) => `${v} ${k}`).join(' + ')}.`;
   return null;
 }
@@ -33,6 +39,8 @@ export function craftRecipe(recipe, player, world) {
   if (recipe.id === 'torch') player.torch = true;
   if (recipe.id === 'axe') player.axe = true;
   if (recipe.id === 'spear') player.spear = true;
+  if (recipe.id === 'rod') player.rod = true;
+  if (recipe.id === 'cloak') player.cloak = true;
   return recipe.id;
 }
 
@@ -44,17 +52,28 @@ export function nearCampfire(world, x, y) {
   return null;
 }
 
-/** Cook 2 berries into 1 meal at a campfire. Returns a message for the toast. */
+/** Cook at a campfire: a fish becomes grilled fish first, else 2 berries a meal. */
 export function cookMealAtFire(player, world) {
   if (!nearCampfire(world, player.x, player.y)) return 'Cooking needs a campfire — stand by the flames (C).';
-  if (!canAfford(player.inv, CONFIG.mealCost)) return 'A cooked meal needs 2 berries.';
+  if ((player.inv.fish || 0) > 0) {
+    player.inv.fish -= 1;
+    player.inv.grilled = (player.inv.grilled || 0) + 1;
+    return 'Grilled fish ready — press Q to eat it (+50 hunger, +15 health).';
+  }
+  if (!canAfford(player.inv, CONFIG.mealCost)) return 'A cooked meal needs 2 berries — or grill a fish (C) if you caught one.';
   payCost(player.inv, CONFIG.mealCost);
   player.inv.meals += 1;
   return 'Cooked meal ready — press Q to eat it (+45 hunger, +12 health).';
 }
 
-/** Eat the best food you carry: a cooked meal first, else a raw berry. */
+/** Eat the best food you carry: grilled fish, then a cooked meal, then a berry. */
 export function eatBestFood(player) {
+  if ((player.inv.grilled || 0) > 0) {
+    player.inv.grilled -= 1;
+    player.hunger = Math.min(CONFIG.hungerMax, player.hunger + CONFIG.grilledFood);
+    player.health = Math.min(CONFIG.healthMax, player.health + CONFIG.grilledHeal);
+    return { kind: 'grilled', food: CONFIG.grilledFood };
+  }
   if (player.inv.meals > 0) {
     player.inv.meals -= 1;
     player.hunger = Math.min(CONFIG.hungerMax, player.hunger + CONFIG.mealFood);

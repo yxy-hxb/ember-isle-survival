@@ -6,8 +6,9 @@ import { sfx, unlockAudio } from './audio.js';
 import { createWorld, nearestResource, spawnParticles, addFloater, updateParticles, nearestShelter, nearestWorkbench, insideFireLight } from './world.js';
 import { createWolfPack, updateWolves, swingTorch, spawnAlphaWolf } from './wolves.js';
 import { RECIPES, craftableReason, craftRecipe, cookMealAtFire, eatBestFood } from './crafting.js';
-import { createQuestLog, currentQuest, updateQuests } from './quests.js';
+import { QUEST_CHAIN, createQuestLog, currentQuest, updateQuests } from './quests.js';
 import { createWeather, updateWeather } from './weather.js';
+import { createAmbient, updateAmbient, drawFireflies, drawBirds, nearPond, tryFish, useHerb, dropPelt, collectPelts, biteAfterCloak } from './forage.js';
 import { createEffects, shakeScreen, flashHurt, addDamageNumber, updateEffects, shakeOffset, drawHurtFlash, drawDamageNumbers } from './effects.js';
 import { drawMinimap } from './minimap.js';
 import { createInput } from './input.js';
@@ -41,16 +42,18 @@ export const game = {
   pack: null,
   weather: null,
   quests: null,
+  ambient: null, // fireflies at night, birds by day
   fx: null, // hit feedback: shake, hurt flash, damage numbers
   cam: { x: 0, y: 0 },
   sky: skyFor(0.08),
   buildOpen: false,
   buildChoice: null,
   toasts: [],
-  stats: { gathered: 0, gatheredWood: 0, built: 0, wolvesDriven: 0, eaten: 0, cooked: 0 },
+  stats: { gathered: 0, gatheredWood: 0, built: 0, wolvesDriven: 0, eaten: 0, cooked: 0, fished: 0, herbsUsed: 0 },
   tick: 0,
   swingCooldown: 0,
   gatherCooldown: 0,
+  fishCooldown: 0,
   frozenTime: false, // staged screenshots hold the clock still
   testLog: [],
   winTimer: 0, // the signal fire burns a few seconds, then rescue arrives
@@ -61,8 +64,8 @@ try { game.bestDays = Number(localStorage.getItem('ember-isle-best') || 0) || 0;
 function newPlayer(x, y) {
   return {
     x, y, health: CONFIG.healthMax, hunger: 80,
-    inv: { wood: 0, stone: 0, berries: 2, meals: 0 },
-    torch: false, axe: false, spear: false,
+    inv: { wood: 0, stone: 0, berries: 2, meals: 0, fish: 0, herbs: 0, pelts: 0, grilled: 0 },
+    torch: false, axe: false, spear: false, rod: false, cloak: false,
     moving: false, faceX: 1, faceY: 0,
     swingT: 0, swingAngle: 0, hurtT: 0,
   };
@@ -73,6 +76,7 @@ function startGame() {
   game.pack = createWolfPack();
   game.weather = createWeather();
   game.quests = createQuestLog();
+  game.ambient = createAmbient();
   game.fx = createEffects();
   game.player = newPlayer(CONFIG.worldW / 2, CONFIG.worldH / 2 + 40);
   game.time = 0.08;
@@ -80,8 +84,9 @@ function startGame() {
   game.buildOpen = false;
   game.buildChoice = null;
   game.toasts = [];
-  game.stats = { gathered: 0, gatheredWood: 0, built: 0, wolvesDriven: 0, eaten: 0, cooked: 0 };
+  game.stats = { gathered: 0, gatheredWood: 0, built: 0, wolvesDriven: 0, eaten: 0, cooked: 0, fished: 0, herbsUsed: 0 };
   game.frozenTime = false;
+  game.fishCooldown = 0;
   game.winTimer = 0;
   game.state = 'playing';
   game.sky = skyFor(game.time);
@@ -121,8 +126,19 @@ game.recipeById = (id) => RECIPES.find((r) => r.id === id);
 function tryGather() {
   const p = game.player;
   if (game.gatherCooldown > 0) return;
+  // The pond: with a rod, E casts a line; without one, the game says so.
+  if (nearPond(game.world, p.x, p.y)) {
+    if (p.rod) {
+      if (tryFish(game)) { game.gatherCooldown = 0.28; sfx.gather(); }
+      return;
+    }
+  }
   const found = nearestResource(game.world, p.x, p.y, CONFIG.gatherRange);
-  if (!found) { toast('Nothing to gather here — walk up to a tree, rock or bush.'); return; }
+  if (!found) {
+    if (nearPond(game.world, p.x, p.y)) toast('Something swims in the pond — craft a FISHING ROD (B, then 9)!');
+    else toast('Nothing to gather here — walk up to a tree, rock or bush.');
+    return;
+  }
   game.gatherCooldown = 0.28;
   const node = found.node;
   node.hp -= 1;
@@ -141,6 +157,12 @@ function tryGather() {
     addFloater(game.world, node.x, node.y - 24, `+${stonePer} STONE`, '#dfe3e8');
     spawnParticles(game.world, node.x, node.y - 8, '#b9bec6', 8);
     sfx.chop();
+  } else if (found.kind === 'herb') {
+    // Medicinal herbs: one gather each, eaten raw with H to heal.
+    p.inv.herbs += 1;
+    addFloater(game.world, node.x, node.y - 24, '+1 HERB', '#8fe388');
+    spawnParticles(game.world, node.x, node.y - 8, '#8fe388', 8);
+    sfx.gather();
   } else {
     const got = Math.min(node.berries, CONFIG.gatherBerriesPerBush);
     node.berries -= got;
@@ -166,14 +188,18 @@ function tryBuildAt(wx, wy) {
   const reason = game.craftReason(recipe);
   if (reason) { toast(reason); return; }
   // Tools are crafted on the spot, not placed on the ground.
-  if (recipe.id === 'torch' || recipe.id === 'axe' || recipe.id === 'spear') {
+  if (recipe.id === 'torch' || recipe.id === 'axe' || recipe.id === 'spear' || recipe.id === 'rod' || recipe.id === 'cloak') {
     craftRecipe(recipe, p, game.world);
     game.stats.built += 1;
     toast(recipe.id === 'torch'
       ? 'Torch crafted — Space swings it, and it lights the dark.'
       : recipe.id === 'axe'
         ? 'Stone axe crafted — every chop now gathers double!'
-        : 'Spear crafted — Space swings further and hits harder!');
+        : recipe.id === 'spear'
+          ? 'Spear crafted — Space swings further and hits harder!'
+          : recipe.id === 'rod'
+            ? 'Fishing rod crafted — cast a line at the pond (E by the water)!'
+            : 'Fur cloak crafted — wolf bites hurt a third less!');
     sfx.build();
     game.buildChoice = null;
     game.buildOpen = false;
@@ -215,13 +241,30 @@ function eatBerry() {
   const meal = eatBestFood(p);
   if (!meal) { toast('Nothing to eat — gather berries from bushes.'); return; }
   game.stats.eaten += 1;
-  addFloater(game.world, p.x, p.y - 34, `+${meal.food} HUNGER`, meal.kind === 'meal' ? '#ffb347' : '#ff8a9a');
+  const color = meal.kind === 'grilled' ? '#7ec8f2' : meal.kind === 'meal' ? '#ffb347' : '#ff8a9a';
+  addFloater(game.world, p.x, p.y - 34, `+${meal.food} HUNGER`, color);
   sfx.eat();
+}
+
+/** Chew a medicinal herb raw: heals on the spot, no fire needed. */
+function useHerbKey() {
+  const p = game.player;
+  const result = useHerb(p);
+  if (result === 'used') {
+    game.stats.herbsUsed += 1;
+    addFloater(game.world, p.x, p.y - 34, `+${CONFIG.herbHeal} HEALTH`, '#8fe388');
+    spawnParticles(game.world, p.x, p.y - 10, '#8fe388', 8);
+    sfx.eat();
+  } else if (result === 'no-herb') {
+    toast('No herbs — pick the green-cross plants (E).');
+  } else {
+    toast('Already at full health.');
+  }
 }
 
 function cookMeal() {
   const msg = cookMealAtFire(game.player, game.world);
-  if (msg.startsWith('Cooked meal')) { game.stats.cooked += 1; sfx.build(); }
+  if (msg.startsWith('Cooked meal') || msg.startsWith('Grilled fish')) { game.stats.cooked += 1; sfx.build(); }
   toast(msg);
 }
 
@@ -253,6 +296,7 @@ function updateTimers(dt) {
   game.tick += dt;
   game.swingCooldown = Math.max(0, game.swingCooldown - dt);
   game.gatherCooldown = Math.max(0, game.gatherCooldown - dt);
+  game.fishCooldown = Math.max(0, (game.fishCooldown || 0) - dt);
   p.swingT = Math.max(0, p.swingT - dt);
   p.hurtT = Math.max(0, p.hurtT - dt);
   for (const t of game.toasts) t.life -= dt;
@@ -309,6 +353,7 @@ function updateInteraction(dt) {
   }
   if (input.consumePressed('KeyE')) tryGather();
   if (input.consumePressed('KeyQ')) eatBerry();
+  if (input.consumePressed('KeyH')) useHerbKey();
   if (input.consumePressed('KeyC')) cookMeal();
   if (input.consumePressed('Space')) swing();
   if (input.consumePressed('KeyB')) {
@@ -316,8 +361,8 @@ function updateInteraction(dt) {
     if (!game.buildOpen) game.buildChoice = null;
   }
   if (game.buildOpen) {
-    // Build & craft menu: 1 campfire … 8 signal fire.
-    const digitCodes = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8'];
+    // Build & craft menu: 1 campfire … 8 signal fire, 9 rod, 0 cloak.
+    const digitCodes = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0'];
     digitCodes.forEach((code, i) => {
       if (input.consumePressed(code) && RECIPES[i]) game.buildChoice = RECIPES[i].id;
     });
@@ -362,7 +407,8 @@ function updateCombat(dt) {
   const p = game.player;
   updateWolves(game.pack, dt, p, game.world, game.sky.isNight, game.day,
     (wolf) => {
-      const bite = wolf.bite || CONFIG.wolfBite;
+      // A fur cloak soaks up a third of every bite.
+      const bite = biteAfterCloak(p, wolf.bite || CONFIG.wolfBite);
       p.health -= bite;
       p.hurtT = 0.5;
       // A bite reads three ways at once: shake, red flash, damage number.
@@ -374,6 +420,12 @@ function updateCombat(dt) {
       if (p.health <= 0) { p.health = 0; gameOver(); }
     },
     () => sfx.wolfHowl(),
+    // A wolf that goes down drops its pelt — walk over it to pick it up.
+    (wolf) => {
+      if (dropPelt(game.world, wolf)) {
+        addFloater(game.world, wolf.x, wolf.y - 30, 'PELT DROPPED', '#c9a25e');
+      }
+    },
   );
   updateParticles(game.world, dt);
 }
@@ -392,6 +444,10 @@ function update(dt) {
   updateTimers(dt);
   updatePlayerMovement(dt);
   updateInteraction(dt);
+  // Pelts on the ground are picked up by walking over them.
+  collectPelts(game);
+  // Fireflies drift, birds cross the sky.
+  if (game.ambient) updateAmbient(game.ambient, dt, game.tick);
 
   // Weather: rain squalls water the berries and dim the fires.
   const weatherEvent = updateWeather(game.weather, dt, game.day, game.world);
@@ -430,6 +486,7 @@ function render() {
   const sky = drawWorld(ctx, game.world, game.cam, game.time, game.tick);
   drawWolves(ctx, game.pack, game.cam, sky, game.tick);
   drawPlayer(ctx, game.player, game.cam, sky, game.tick);
+  if (game.ambient) drawFireflies(ctx, game.ambient, game.cam, sky, game.tick);
   drawNightOverlay(ctx, game.world, game.player, game.cam, sky, game.weather);
   drawRain(ctx, game.weather);
   drawDamageNumbers(ctx, game.fx, game.cam);
@@ -440,6 +497,8 @@ function render() {
   }
   ctx.restore();
   drawHurtFlash(ctx, game.fx);
+  // Birds cross the daytime sky, above the world.
+  if (game.ambient) drawBirds(ctx, game.ambient, sky);
   // Sun / moon in the sky (screen space, above the world).
   if (!sky.isNight) {
     ctx.fillStyle = '#ffdf3d';
@@ -495,7 +554,8 @@ canvas.addEventListener('mousedown', () => {
 
 function stageCamp(p, opts = {}) {
   p.inv.wood = 18; p.inv.stone = 12; p.inv.berries = 8; p.inv.meals = 2;
-  p.torch = true; p.axe = true; p.spear = true;
+  p.inv.fish = 2; p.inv.herbs = 1; p.inv.pelts = 1; p.inv.grilled = 1;
+  p.torch = true; p.axe = true; p.spear = true; p.rod = true; p.cloak = true;
   game.world.fires.push({ x: p.x + 150, y: p.y - 40 });
   game.world.shelters.push({ x: p.x - 190, y: p.y + 90 });
   game.world.workbenches.push({ x: p.x + 230, y: p.y + 110 });
@@ -543,7 +603,7 @@ function stageShot(mode) {
   if (mode === 'dusk') {
     // COVER: dusk camp under attack — everything at once, in orange light.
     stageCamp(p, { day: 2 });
-    game.time = 0.52; // dusk: orange sky, firelight already matters
+    game.time = 0.54; // deep dusk: orange sky, firelight already matters
     game.quests.index = 2; game.quests.done = ['gather', 'fire'];
     p.health = 88; p.hunger = 71;
     p.x = game.world.fires[0].x - 70; p.y = game.world.fires[0].y + 30;
@@ -553,12 +613,15 @@ function stageShot(mode) {
     stageWolf(p.x + 180, p.y + 230);
     stageWolf(p.x - 300, p.y - 200, true); // the alpha, red-eyed, at the edge
     addFloater(game.world, p.x, p.y - 44, '+6 WOOD', '#ffd27a');
-    game.buildOpen = true; // the 8-row build & craft menu, open
+    // A pelt dropped by the last wolf, waiting to be picked up.
+    game.world.pelts.push({ x: p.x + 120, y: p.y + 90, bob: 0 });
+    game.buildOpen = true; // the 10-row build & craft menu, open
     game.buildChoice = 'spikes';
     toast('★ Quest complete: Build a campfire (+10 health)');
     toast('DUSK — the wolves are coming. Stay by the fire!');
   } else if (mode === 'day') {
-    // DAY in a rain squall: gathering with the axe by the pond, berries regrowing.
+    // DAY in a rain squall: fishing at the pond with the new rod, a catch
+    // just landed — the pond is a resource now, not decoration.
     stageCamp(p, { day: 2 });
     game.time = 0.22;
     game.quests.index = 3; game.quests.done = ['gather', 'fire', 'defend'];
@@ -570,18 +633,15 @@ function stageShot(mode) {
         speed: 520 + Math.random() * 220, slant: -90 - Math.random() * 40,
       });
     }
-    // Put the player beside a tree by the pond, mid-chop with the axe.
+    // Put the player at the pond's edge, rod in hand, a fish just caught.
     const pond = game.world.pond;
-    const tree = game.world.trees.reduce((best, t) => {
-      const d = Math.hypot(t.x - pond.x, t.y - pond.y);
-      return !best || d < best.d ? { t, d } : best;
-    }, null).t;
-    p.x = tree.x - 70; p.y = tree.y + 40;
-    tree.shakeT = 0.35;
-    game.world.fires[0].x = p.x + 260; game.world.fires[0].y = p.y - 90;
-    game.world.workbenches[0].x = p.x + 300; game.world.workbenches[0].y = p.y + 120;
-    addFloater(game.world, tree.x, tree.y - 40, '+6 WOOD', '#ffd27a');
-    spawnParticles(game.world, tree.x, tree.y - 10, '#7ec850', 8);
+    p.x = pond.x - pond.rx - 60; p.y = pond.y + 30;
+    spawnParticles(game.world, pond.x - 60, pond.y, '#7ec8f2', 12, 110);
+    game.world.fires[0].x = p.x - 260; game.world.fires[0].y = p.y + 140;
+    game.world.workbenches[0].x = p.x - 300; game.world.workbenches[0].y = p.y - 120;
+    // Keep the unlit signal pyre in frame, off to the side.
+    game.world.signals[0].x = p.x - 430; game.world.signals[0].y = p.y + 170;
+    addFloater(game.world, p.x, p.y - 44, '+1 FISH', '#7ec8f2');
     toast('🌧 Rain squall — berries regrow, fires burn low!');
   } else if (mode === 'night') {
     // NIGHT defence: the alpha and the pack at the firelight's edge, a wolf
@@ -599,6 +659,11 @@ function stageShot(mode) {
     stageWolf(p.x - 270, p.y + 180);
     stageWolf(p.x + 120, p.y - 220, true);
     addFloater(game.world, spike.x, spike.y - 40, '-20 HP', '#ff6a5a');
+    // Fireflies drift in close around the camp, so the night reads alive.
+    for (let i = 0; i < 12; i++) {
+      game.ambient.flies[i].x = p.x + (Math.random() - 0.5) * 700;
+      game.ambient.flies[i].y = p.y + (Math.random() - 0.5) * 420;
+    }
     toast('Night falls — wolves are coming. Stay by the fire!');
   } else if (mode === 'won') {
     // THE ESCAPE: morning after the signal fire, rescue on its way.
@@ -607,7 +672,7 @@ function stageShot(mode) {
     game.world.signals[0].lit = true;
     game.world.signals[0].x = p.x + 200; game.world.signals[0].y = p.y - 80;
     p.x = game.world.signals[0].x - 90; p.y = game.world.signals[0].y + 60;
-    game.quests.index = 5; game.quests.done = ['gather', 'fire', 'defend', 'workbench', 'escape'];
+    game.quests.index = 7; game.quests.done = ['gather', 'fire', 'defend', 'workbench', 'cook', 'spear', 'escape'];
     game.stats.wolvesDriven = 6;
     game.state = 'won';
   } else if (mode === 'over') {
@@ -669,6 +734,22 @@ function runSelfTest() {
     ok('stone axe crafts at the workbench', game.player.axe === true);
     game.buildChoice = 'spear'; tryBuildAt(game.player.x, game.player.y);
     ok('spear crafts at the workbench', game.player.spear === true);
+    // Fishing rod: needs the workbench too, then the pond pays out.
+    game.buildChoice = 'rod'; tryBuildAt(game.player.x, game.player.y);
+    ok('fishing rod crafts at the workbench', game.player.rod === true);
+    game.player.x = game.world.pond.x - game.world.pond.rx - 60; game.player.y = game.world.pond.y + 30;
+    const fish0 = game.player.inv.fish;
+    game.gatherCooldown = 0; game.fishCooldown = 0; tryGather();
+    ok('fishing catches a fish at the pond', game.player.inv.fish === fish0 + 1);
+    // Herbs: the green-cross plants heal when chewed raw (H). Pick one far
+    // from the pond, or E would cast a line instead of gathering it.
+    const herb = game.world.herbs.find((h) => h.hp > 0 && Math.hypot(h.x - game.world.pond.x, h.y - game.world.pond.y) > 400);
+    game.player.x = herb.x; game.player.y = herb.y;
+    game.gatherCooldown = 0; tryGather();
+    ok('gathering a herb works', game.player.inv.herbs === 1);
+    game.player.health = 60;
+    useHerbKey();
+    ok('chewing a herb restores health', game.player.health === 60 + CONFIG.herbHeal && game.player.inv.herbs === 0);
     // An axe doubles the wood from a chop.
     const tree2 = game.world.trees.find((t) => t.hp > 0 && nearestResource(game.world, t.x - 50, t.y, CONFIG.gatherRange)?.kind === 'tree');
     game.player.x = tree2.x - 50; game.player.y = tree2.y;
@@ -676,12 +757,20 @@ function runSelfTest() {
     game.gatherCooldown = 0; tryGather();
     ok('axe gathers double wood', game.player.inv.wood - woodAxe0 === CONFIG.gatherWoodPerTreeAxe);
     // Cooking: 2 berries become a meal at the campfire; a meal heals too.
+    // (No fish on hand here, or C would grill the fish first.)
     game.player.x = game.world.fires[0].x + 40; game.player.y = game.world.fires[0].y;
-    game.player.inv.berries = 4; game.player.health = 60; game.player.hunger = 40;
+    game.player.inv.berries = 4; game.player.inv.fish = 0; game.player.health = 60; game.player.hunger = 40;
     cookMeal();
     ok('cooking makes a meal at the fire', game.player.inv.meals === 1);
     eatBerry();
     ok('eating a meal restores hunger and health', game.player.hunger > 40 && game.player.health > 60);
+    // Grilled fish: C at the fire with a fish beats berries into a meal.
+    game.player.inv.fish = 1;
+    cookMeal();
+    ok('cooking a fish makes grilled fish', game.player.inv.grilled === 1);
+    game.player.hunger = 40; game.player.health = 60;
+    eatBerry();
+    ok('eating grilled fish restores hunger and health', game.player.hunger === 40 + CONFIG.grilledFood && game.player.health === 60 + CONFIG.grilledHeal);
     // Spike trap: a wolf that steps on it is hurt. Step away from the campfire
     // first, so the wolf stalks in the open instead of circling the firelight.
     game.player.x = game.world.fires[0].x + 600; game.player.y = game.world.fires[0].y + 200;
@@ -690,6 +779,19 @@ function runSelfTest() {
     game.pack.wolves.push({ x: game.world.spikes[0].x + 10, y: game.world.spikes[0].y, hp: 68, maxHp: 68, speed: 132, bite: 9, alpha: false, biteTimer: 0, state: 'stalk', pause: 0, dir: 1, growl: 0 });
     updateWolves(game.pack, 0.1, game.player, game.world, true, 2, () => {}, () => {});
     ok('spike trap hurts the wolf', game.pack.wolves.length === 0 || game.pack.wolves[0].hp < 68);
+    // Pelts: a downed alpha always drops one; walking over it collects it.
+    const alpha = { x: game.player.x + 60, y: game.player.y, hp: 0, maxHp: 150, alpha: true };
+    dropPelt(game.world, alpha);
+    ok('a downed alpha drops its pelt', game.world.pelts.length === 1);
+    game.player.x = game.world.pelts[0].x; game.player.y = game.world.pelts[0].y;
+    collectPelts(game);
+    ok('walking over a pelt picks it up', game.player.inv.pelts === 1);
+    dropPelt(game.world, alpha);
+    game.player.x = game.world.pelts[0].x; game.player.y = game.world.pelts[0].y;
+    collectPelts(game);
+    ok('two pelts collected', game.player.inv.pelts === 2);
+    game.buildChoice = 'cloak'; tryBuildAt(game.player.x, game.player.y);
+    ok('fur cloak crafts from two pelts', game.player.cloak === true);
     // Rain: from day 2 a squall waters the bushes.
     game.day = 2;
     game.weather.nextSquallIn = 0;
@@ -698,6 +800,7 @@ function runSelfTest() {
     // Quests: the chain advances as the game state satisfies each step.
     const done = updateQuests(game.quests, game);
     ok('quest chain advances', done.length > 0 && game.quests.index > 0);
+    ok('quest chain has seven steps', QUEST_CHAIN.length === 7);
     // Signal fire: only from day 3, and lighting it wins the game.
     game.day = 3;
     game.player.inv.wood = 30; game.player.inv.stone = 10;
@@ -711,12 +814,17 @@ function runSelfTest() {
     ok('day turns to night', game.sky.isNight === true);
     // Wolf spawns at night and bites. Step away from the campfire first:
     // a wolf will not enter firelight, so the bite only happens in the open.
+    // Clear the pack first: the spike test's night-2 call spawns an alpha,
+    // and this bite test is about the cloak, not the alpha.
+    game.pack.wolves = [];
     game.player.x = game.world.fires[0].x + 600; game.player.y = game.world.fires[0].y + 200;
     const hp0 = game.player.health;
     updateWolves(game.pack, 0.1, game.player, game.world, true, 1, () => {}, () => {});
     game.pack.wolves.push({ x: game.player.x + 30, y: game.player.y, hp: 68, speed: 132, biteTimer: 0, state: 'stalk', pause: 0, dir: 1, growl: 0 });
     update(1.2);
     ok('wolf bites cost health', game.player.health < hp0);
+    // Every bite through the cloak costs exactly 6 (9 × 0.65, rounded).
+    ok(`fur cloak softens the bite (hp0=${hp0} now=${game.player.health} dmg=${hp0 - game.player.health})`, (hp0 - game.player.health) % 6 === 0);
     // Torch swing drives the wolf off.
     const wolves0 = game.pack.wolves.length;
     game.player.faceX = 1; game.player.faceY = 0;
@@ -728,6 +836,10 @@ function runSelfTest() {
     // Minimap: the whole isle, camp and wolves, drawn without error.
     drawMinimap(ctx, game);
     ok('minimap draws', true);
+    // Ambient life: fireflies and birds draw without error.
+    drawFireflies(ctx, game.ambient, game.cam, game.sky, game.tick);
+    drawBirds(ctx, game.ambient, game.sky);
+    ok('fireflies and birds draw', true);
     // Game over. (Drain any pending quest-completion heals first, or they
     // would top the health back up mid-starvation.)
     updateQuests(game.quests, game);
@@ -758,6 +870,7 @@ if (shotMode) {
   game.pack = createWolfPack();
   game.weather = createWeather();
   game.quests = createQuestLog();
+  game.ambient = createAmbient();
   game.fx = createEffects();
   game.player = newPlayer(CONFIG.worldW / 2, CONFIG.worldH / 2 + 40);
   game.world.fires.push({ x: game.player.x + 170, y: game.player.y - 60 });

@@ -39,7 +39,7 @@ export function spawnAlphaWolf(pack, player) {
   pack.alphaSpawnedTonight = true;
 }
 
-export function updateWolves(pack, dt, player, world, isNight, day, onBite, onHowl) {
+export function updateWolves(pack, dt, player, world, isNight, day, onBite, onHowl, onDown = null) {
   // Spawning: only at night, ramping with the day count.
   if (isNight) {
     pack.spawnTimer -= dt;
@@ -101,7 +101,11 @@ export function updateWolves(pack, dt, player, world, isNight, day, onBite, onHo
     w.x = Math.max(60, Math.min(CONFIG.worldW - 60, w.x));
     w.y = Math.max(60, Math.min(CONFIG.worldH - 60, w.y));
   }
+  // Wolves that went down leave the pack — and the caller hears about each
+  // one, so a driven-off wolf can drop its pelt for the player to pick up.
+  const down = pack.wolves.filter((w) => w.hp <= 0);
   pack.wolves = pack.wolves.filter((w) => w.hp > 0);
+  if (onDown) for (const w of down) onDown(w);
 }
 
 /** A torch (or spear) swing hits every wolf in range and arc in front of the player.

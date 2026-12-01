@@ -2,7 +2,7 @@
 // Canvas 2D only, every sprite drawn in code. One file owns how the game looks.
 import { CONFIG } from './config.js';
 import { RECIPES } from './crafting.js';
-import { currentQuest } from './quests.js';
+import { QUEST_CHAIN, currentQuest, questProgress } from './quests.js';
 import { drawMinimap } from './minimap.js';
 import { islandRadiusAt } from './world.js';
 
@@ -242,6 +242,30 @@ function drawResources(ctx, world, tick, sky) {
     }
     ctx.restore();
   }
+  // Medicinal herbs: a green cross on a stem — the medicine you can pick.
+  for (const h of world.herbs || []) {
+    if (h.hp <= 0) continue;
+    ctx.save(); ctx.translate(h.x, h.y);
+    ctx.strokeStyle = lerpColor('#4c8a35', '#1e3315', sky.darkness * 0.7);
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -14 * h.size); ctx.stroke();
+    ctx.fillStyle = lerpColor('#8fe388', '#3d7a35', sky.darkness * 0.7);
+    ctx.fillRect(-3, -26 * h.size, 6, 14);
+    ctx.fillRect(-8, -21 * h.size, 16, 6);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(0, -28 * h.size, 3.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  // Dropped pelts: brown hides waiting on the grass, gently bobbing.
+  for (const pelt of world.pelts || []) {
+    const bob = Math.sin(performance.now() / 400 + pelt.bob) * 2;
+    ctx.save(); ctx.translate(pelt.x, pelt.y + bob);
+    ctx.fillStyle = lerpColor('#8a5a2b', '#3d2712', sky.darkness * 0.7);
+    ctx.beginPath(); ctx.ellipse(0, 0, 18, 11, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = lerpColor('#c9a25e', '#6a4d22', sky.darkness * 0.7);
+    ctx.beginPath(); ctx.ellipse(0, -2, 11, 6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
   for (const t of world.trees) {
     if (t.hp <= 0) continue;
     // A fresh chop shakes the whole tree — the hit reads instantly.
@@ -296,6 +320,13 @@ export function drawPlayer(ctx, p, cam, sky, tick) {
   ctx.translate(p.x - cam.x, p.y - cam.y);
   drawShadow(ctx, 16, 6);
   const bob = p.moving ? Math.sin(tick * 14) * 2 : 0;
+  // A fur cloak: a brown cape over the shoulders, worn over the tunic.
+  if (p.cloak) {
+    ctx.fillStyle = lerpColor('#8a5a2b', '#3d2712', sky.darkness * 0.5);
+    ctx.beginPath(); ctx.ellipse(0, 4 + bob, 22, 15, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = lerpColor('#c9a25e', '#6a4d22', sky.darkness * 0.5);
+    ctx.beginPath(); ctx.ellipse(0, 2 + bob, 18, 11, 0, 0, Math.PI * 2); ctx.fill();
+  }
   // Torch glow in hand.
   if (p.torch) {
     const g = ctx.createRadialGradient(14, -6, 2, 14, -6, 60);
@@ -322,6 +353,12 @@ export function drawPlayer(ctx, p, cam, sky, tick) {
     ctx.beginPath(); ctx.moveTo(p.faceX * 16, 10 + bob); ctx.lineTo(p.faceX * 34, -26 + bob); ctx.stroke();
     ctx.fillStyle = '#c7ccd2';
     ctx.beginPath(); ctx.moveTo(p.faceX * 34, -26 + bob); ctx.lineTo(p.faceX * 42, -32 + bob); ctx.lineTo(p.faceX * 30, -18 + bob); ctx.closePath(); ctx.fill();
+  } else if (p.rod) {
+    // A fishing rod: a thin pole with a line trailing into the water.
+    ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(p.faceX * 14, 8 + bob); ctx.lineTo(p.faceX * 36, -30 + bob); ctx.stroke();
+    ctx.strokeStyle = 'rgba(220,230,240,0.8)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(p.faceX * 36, -30 + bob); ctx.lineTo(p.faceX * 44, -14 + bob); ctx.stroke();
   } else if (p.axe) {
     // A stone axe on the back reads as "this survivor is equipped".
     ctx.strokeStyle = '#7a4a21'; ctx.lineWidth = 4; ctx.lineCap = 'round';
@@ -478,19 +515,24 @@ function drawTopBar(ctx, game) {
 /** Top-right: the quest tracker — the goal that turns gathering into a plan. */
 function drawQuestPanel(ctx, game) {
   const quest = currentQuest(game.quests);
-  const qx = CONFIG.viewW - 316, qy = 10, qw = 304, qh = 64;
+  const total = QUEST_CHAIN.length;
+  const qx = CONFIG.viewW - 316, qy = 10, qw = 304, qh = 84;
   ctx.fillStyle = 'rgba(10,16,10,0.62)';
   ctx.beginPath(); ctx.roundRect(qx, qy, qw, qh, 10); ctx.fill();
   ctx.fillStyle = '#ffe9a8';
   ctx.font = 'bold 13px system-ui, sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText(quest ? `★ QUEST ${game.quests.index + 1}/${5}` : '★ ALL QUESTS DONE', qx + 14, qy + 19);
+  ctx.fillText(quest ? `★ QUEST ${game.quests.index + 1}/${total}` : '★ ALL QUESTS DONE', qx + 14, qy + 19);
   ctx.fillStyle = '#fff';
   ctx.font = 'bold 15px system-ui, sans-serif';
   ctx.fillText(quest ? quest.title : 'Light the signal fire — escape!', qx + 14, qy + 40);
   ctx.fillStyle = '#c9d6bd';
   ctx.font = '12px system-ui, sans-serif';
   ctx.fillText(quest ? quest.hint : 'You escaped Ember Isle!', qx + 14, qy + 57);
+  // Live progress, so the next goal is always visible.
+  ctx.fillStyle = '#8fe388';
+  ctx.font = 'bold 12px system-ui, sans-serif';
+  ctx.fillText(questProgress(game.quests, game), qx + 14, qy + 76);
 }
 
 /** Bottom centre: everything you carry, at a glance. Empty slots dim. */
@@ -501,11 +543,15 @@ function drawInventoryBar(ctx, game) {
     ['🪵', 'WOOD', inv.wood, '#8a5a2b'],
     ['🪨', 'STONE', inv.stone, '#9aa0a8'],
     ['🫐', 'BERRIES', inv.berries, '#e23b4e'],
+    ['🐟', 'FISH', inv.fish || 0, '#7ec8f2'],
+    ['🌿', 'HERBS', inv.herbs || 0, '#8fe388'],
+    ['🦴', 'PELTS', inv.pelts || 0, '#c9a25e'],
     ['🍲', 'MEALS', inv.meals, '#ffb347'],
+    ['🐠', 'GRILLED', inv.grilled || 0, '#ffd23d'],
     ['🪓', 'AXE', p.axe ? 1 : 0, '#c9a25e'],
     ['🔱', 'SPEAR', p.spear ? 1 : 0, '#7ec8f2'],
   ];
-  const bw = 104, gap = 8;
+  const bw = 88, gap = 6;
   const total = items.length * bw + (items.length - 1) * gap;
   let ix = (CONFIG.viewW - total) / 2;
   const iy = CONFIG.viewH - 58;
@@ -525,15 +571,15 @@ function drawInventoryBar(ctx, game) {
   });
 }
 
-/** Bottom-left: the controls hint, on a dark pill clear of the inventory. */
+/** Top-left, under the top bar: the controls hint, on a dark pill. */
 function drawControlsHint(ctx) {
   ctx.font = '13px system-ui, sans-serif';
   ctx.fillStyle = 'rgba(10,16,10,0.55)';
-  ctx.beginPath(); ctx.roundRect(12, CONFIG.viewH - 58, 218, 46, 12); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(12, 80, 300, 46, 12); ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,0.9)';
   ctx.textAlign = 'left';
-  ctx.fillText('WASD move · E gather · B build', 22, CONFIG.viewH - 42);
-  ctx.fillText('Space swing · C cook · Q eat', 22, CONFIG.viewH - 22);
+  ctx.fillText('WASD move · E gather / fish · B build', 22, 96);
+  ctx.fillText('Space swing · C cook · Q eat · H herb', 22, 116);
 }
 
 /** Low health: the screen itself bleeds red so the danger reads instantly. */
@@ -565,32 +611,32 @@ function drawBuildMenu(ctx, game) {
     key: String(i + 1), name: r.name, desc: r.desc, cost: r.cost,
     ok: !game.craftReason(r),
   }));
-  const w = 400, h = 58 + rows.length * 50;
+  const w = 400, h = 52 + rows.length * 44;
   const x = CONFIG.viewW - w - 16, y = 92;
   ctx.fillStyle = 'rgba(10,16,10,0.88)';
   ctx.beginPath(); ctx.roundRect(x, y, w, h, 12); ctx.fill();
   ctx.fillStyle = '#ffe9a8';
   ctx.font = 'bold 16px system-ui, sans-serif';
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.fillText('🔨 BUILD & CRAFT', x + 16, y + 20);
+  ctx.fillText('🔨 BUILD & CRAFT', x + 16, y + 18);
   ctx.fillStyle = '#c9d6bd';
   ctx.font = '12px system-ui, sans-serif';
-  ctx.fillText('press a number, then click the ground', x + 16, y + 38);
+  ctx.fillText('press a number, then click the ground', x + 16, y + 34);
   rows.forEach((r, i) => {
-    const ry = y + 52 + i * 50;
+    const ry = y + 46 + i * 44;
     ctx.fillStyle = r.ok ? 'rgba(255,233,168,0.16)' : 'rgba(255,255,255,0.05)';
-    ctx.beginPath(); ctx.roundRect(x + 10, ry, w - 20, 46, 8); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(x + 10, ry, w - 20, 40, 8); ctx.fill();
     ctx.fillStyle = r.ok ? '#fff' : '#999';
     ctx.font = 'bold 15px system-ui, sans-serif';
-    ctx.fillText(`[${r.key}] ${r.name}`, x + 22, ry + 15);
+    ctx.fillText(`[${r.key}] ${r.name}`, x + 22, ry + 13);
     ctx.font = '13px system-ui, sans-serif';
     ctx.fillStyle = '#cfd8c2';
-    ctx.fillText(r.desc, x + 22, ry + 34);
+    ctx.fillText(r.desc, x + 22, ry + 30);
     ctx.textAlign = 'right';
     ctx.fillStyle = r.ok ? '#8fe388' : '#e26a5a';
     ctx.font = 'bold 13px system-ui, sans-serif';
     const cost = Object.entries(r.cost).map(([k, v]) => `${v} ${k}`).join(' + ');
-    ctx.fillText(cost, x + w - 22, ry + 23);
+    ctx.fillText(cost, x + w - 22, ry + 21);
     ctx.textAlign = 'left';
   });
 }
@@ -639,10 +685,10 @@ export function drawTitle(ctx, game) {
   ctx.font = '17px system-ui, sans-serif';
   ctx.fillStyle = '#e8f0dc';
   const lines = [
-    'Gather wood, stone and berries by day. Build a campfire before dark —',
-    'its light is the only thing the wolves fear. Craft an axe and a spear',
-    'at a workbench, cook meals at the fire, and light the signal fire on',
-    'Day 3 to escape. Survive as many days as you can.',
+    'Gather wood, stone and berries by day. Fish the pond with a rod, pick healing herbs —',
+    'build a campfire before dark, its light is the only thing the wolves fear.',
+    'Craft an axe and a spear at a workbench, cook meals at the fire, wear a fur cloak',
+    'made from wolf pelts. Light the signal fire on Day 3 to escape. Survive as long as you can.',
   ];
   lines.forEach((l, i) => ctx.fillText(l, CONFIG.viewW / 2, 306 + i * 26));
   // Controls card.
@@ -650,8 +696,8 @@ export function drawTitle(ctx, game) {
   ctx.beginPath(); ctx.roundRect(CONFIG.viewW / 2 - 330, 408, 660, 92, 14); ctx.fill();
   ctx.fillStyle = '#fff';
   ctx.font = 'bold 16px system-ui, sans-serif';
-  ctx.fillText('WASD / Arrows — move      E or Click — gather      B — build & craft', CONFIG.viewW / 2, 440);
-  ctx.fillText('Space — swing torch / spear      C — cook      Q — eat      P — pause', CONFIG.viewW / 2, 472);
+  ctx.fillText('WASD / Arrows — move      E or Click — gather / fish      B — build & craft', CONFIG.viewW / 2, 440);
+  ctx.fillText('Space — swing torch / spear      C — cook      Q — eat      H — use herb      P — pause', CONFIG.viewW / 2, 472);
   const pulse = 0.75 + Math.sin(performance.now() / 280) * 0.25;
   ctx.globalAlpha = pulse;
   ctx.fillStyle = '#ffb347';
@@ -709,7 +755,7 @@ export function drawVictory(ctx, game) {
   ctx.fillText('The signal fire burns bright — a ship turns toward the isle.', CONFIG.viewW / 2, 306);
   ctx.font = '19px system-ui, sans-serif';
   ctx.fillStyle = '#ffe9a8';
-  ctx.fillText(`You escaped after ${game.day} day${game.day === 1 ? '' : 's'}  ·  Wolves driven off: ${game.stats.wolvesDriven}  ·  Built: ${game.stats.built}  ·  Quests done: ${game.quests.done.length}/5`, CONFIG.viewW / 2, 360);
+  ctx.fillText(`You escaped after ${game.day} day${game.day === 1 ? '' : 's'}  ·  Wolves driven off: ${game.stats.wolvesDriven}  ·  Built: ${game.stats.built}  ·  Quests done: ${game.quests.done.length}/${QUEST_CHAIN.length}`, CONFIG.viewW / 2, 360);
   const pulse = 0.75 + Math.sin(performance.now() / 280) * 0.25;
   ctx.globalAlpha = pulse;
   ctx.fillStyle = '#ffb347';

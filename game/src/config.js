@@ -15,6 +15,9 @@ export const CONFIG = {
   berryFood: 26,
   mealFood: 45, // cooked meal: more hunger and heals, but costs 2 berries
   mealHeal: 12,
+  grilledFood: 50, // grilled fish: the best meal, costs 1 fish at a campfire
+  grilledHeal: 15,
+  herbHeal: 18, // a medicinal herb, eaten raw with H
   healthMax: 100,
   starveDps: 2.2,
   shelterHealPerSec: 1.6,
@@ -39,7 +42,13 @@ export const CONFIG = {
   spearCost: { wood: 4, stone: 2 }, // crafted at the workbench
   spikeCost: { wood: 4 },
   signalCost: { wood: 10, stone: 6 }, // the escape: light it on day 3+
+  rodCost: { wood: 3, stone: 2 }, // crafted at the workbench
+  cloakCost: { pelts: 2 }, // crafted at the workbench, from wolf pelts
   mealCost: { berries: 2 }, // cooked at a campfire
+  fishCatchCooldownSec: 1.2, // a cast takes a moment; the pond is not a buffet
+  peltDropChance: 0.6, // a driven-off wolf usually leaves its pelt behind
+  cloakBiteFactor: 0.65, // a fur cloak soaks up a third of every bite
+  peltPickupRadius: 40,
   gatherRange: 96,
   gatherWoodPerTree: 3,
   gatherWoodPerTreeAxe: 6, // a stone axe doubles every chop
