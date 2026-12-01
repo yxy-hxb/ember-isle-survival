@@ -13,6 +13,7 @@ import { createBeach, spawnBeachTreasures, nearestBeachTreasure, collectBeachTre
 import { createHens, updateHens, nearestEgg, collectEgg, drawHens } from './hens.js';
 import { createHive, updateHive, harvestHoney, drawHive } from './bees.js';
 import { createShrooms, updateShrooms, pickShroom, drawShrooms, shroomsReady } from './shrooms.js';
+import { createSpring, updateSpring, drawSpring, inSpring } from './spring.js';
 import { createWildlife, updateWildlife, swingAtDeer, settleDeer, collectMeats, swingAtBoars, settleBoars, collectPorks, drawDeer, drawMeats, drawBoars, drawPorks, nearestCrab, catchCrab, drawCrabs } from './wildlife.js';
 import { createEvents, rollBloodMoon, spawnCrate, openCrate, spawnBottle, pickupBottle, digTreasure, startRainbow, updateEvents, drawCrate, drawBottle, drawTreasureMark, drawRainbow } from './events.js';
 import { createAchievements, checkAchievements } from './achievements.js';
@@ -55,6 +56,7 @@ export const game = {
   hens: null, // the isle's own flock: wild hens, and the eggs they leave in the grass
   hive: null, // the wild hive in the west tree: honey for whoever comes back to it
   shrooms: null, // the mushroom ring south of the landing: red caps, a healer's snack
+  spring: null, // the hot spring east of the landing: warm water that mends a standing survivor
   achievements: null, // the cabinet of badges this run has earned
   weather: null,
   quests: null,
@@ -65,7 +67,7 @@ export const game = {
   buildOpen: false,
   buildChoice: null,
   toasts: [],
-  stats: { gathered: 0, gatheredWood: 0, built: 0, wolvesDriven: 0, eaten: 0, cooked: 0, fished: 0, herbsUsed: 0, hunted: 0, boarhunted: 0, feasts: 0, golden: 0, dogTamed: 0, seedsPlanted: 0, crabsCaught: 0, cratesOpened: 0, treasureDug: 0, bloodMoons: 0, coconuts: 0, trapFish: 0, starfish: 0, shells: 0, eggs: 0, honey: 0, shrooms: 0 },
+  stats: { gathered: 0, gatheredWood: 0, built: 0, wolvesDriven: 0, eaten: 0, cooked: 0, fished: 0, herbsUsed: 0, hunted: 0, boarhunted: 0, feasts: 0, golden: 0, dogTamed: 0, seedsPlanted: 0, crabsCaught: 0, cratesOpened: 0, treasureDug: 0, bloodMoons: 0, coconuts: 0, trapFish: 0, starfish: 0, shells: 0, eggs: 0, honey: 0, shrooms: 0, soaked: 0 },
   tick: 0,
   swingCooldown: 0,
   gatherCooldown: 0,
@@ -97,6 +99,7 @@ function startGame() {
   game.hens = createHens();
   game.hive = createHive();
   game.shrooms = createShrooms();
+  game.spring = createSpring();
   game.achievements = createAchievements();
   game.weather = createWeather();
   game.quests = createQuestLog();
@@ -108,7 +111,7 @@ function startGame() {
   game.buildOpen = false;
   game.buildChoice = null;
   game.toasts = [];
-  game.stats = { gathered: 0, gatheredWood: 0, built: 0, wolvesDriven: 0, eaten: 0, cooked: 0, fished: 0, herbsUsed: 0, hunted: 0, boarhunted: 0, feasts: 0, golden: 0, dogTamed: 0, seedsPlanted: 0, crabsCaught: 0, cratesOpened: 0, treasureDug: 0, bloodMoons: 0, coconuts: 0, trapFish: 0, starfish: 0, shells: 0, eggs: 0, honey: 0, shrooms: 0 };
+  game.stats = { gathered: 0, gatheredWood: 0, built: 0, wolvesDriven: 0, eaten: 0, cooked: 0, fished: 0, herbsUsed: 0, hunted: 0, boarhunted: 0, feasts: 0, golden: 0, dogTamed: 0, seedsPlanted: 0, crabsCaught: 0, cratesOpened: 0, treasureDug: 0, bloodMoons: 0, coconuts: 0, trapFish: 0, starfish: 0, shells: 0, eggs: 0, honey: 0, shrooms: 0, soaked: 0 };
   game.frozenTime = false;
   game.fishCooldown = 0;
   game.winTimer = 0;
@@ -755,6 +758,14 @@ function update(dt) {
   // The mushroom ring: picked caps push back up, three times faster in the rain.
   if (game.shrooms) updateShrooms(game, dt);
 
+  // The hot spring: stand in the warm water and the isle mends you —
+  // the first counted second earns the survivor a word of guidance.
+  if (game.spring) {
+    const soakedBefore = game.stats.soaked || 0;
+    updateSpring(game, dt);
+    if (soakedBefore === 0 && (game.stats.soaked || 0) >= 1) toast('♨ The hot spring! Stand in the water — its warmth mends you.');
+  }
+
   // Weather: rain squalls water the berries and dim the fires; from day 3 a
   // squall can turn into a thunderstorm, and lightning splits the sky.
   const weatherEvent = updateWeather(game.weather, dt, game.day, game.world);
@@ -814,6 +825,7 @@ function render() {
   drawHens(ctx, game.hens, game.cam, sky, game.tick);
   drawHive(ctx, game.hive, game.world, game.cam, sky, game.tick);
   drawShrooms(ctx, game.shrooms, game.cam, sky, game.tick);
+  drawSpring(ctx, game.spring, game.cam, sky, game.tick);
   drawDog(ctx, game.dog, game.cam, sky, game.tick);
   drawPlayer(ctx, game.player, game.cam, sky, game.tick);
   if (game.ambient) drawFireflies(ctx, game.ambient, game.cam, sky, game.tick);
@@ -1153,15 +1165,16 @@ function stageShot(mode) {
     game.world.signals[0].lit = true;
     game.world.signals[0].x = p.x + 200; game.world.signals[0].y = p.y - 80;
     p.x = game.world.signals[0].x - 90; p.y = game.world.signals[0].y + 60;
-    game.quests.index = 19; game.quests.done = ['gather', 'fire', 'defend', 'workbench', 'spear', 'hunt', 'cook', 'trap', 'crab', 'coconut', 'egg', 'honey', 'shroom', 'boarhunt', 'feast', 'dog', 'treasure', 'cloak', 'escape'];
+    game.quests.index = 20; game.quests.done = ['gather', 'fire', 'defend', 'workbench', 'spear', 'hunt', 'cook', 'trap', 'crab', 'coconut', 'egg', 'honey', 'shroom', 'spring', 'boarhunt', 'feast', 'dog', 'treasure', 'cloak', 'escape'];
     game.stats.wolvesDriven = 6;
     game.stats.honey = 3;
     game.stats.shrooms = 5;
+    game.stats.soaked = 25;
     game.stats.treasureDug = 1;
     if (game.events) game.events.treasureDug = true;
-    // The cabinet this run filled: fourteen badges on the victory screen.
+    // The cabinet this run filled: fifteen badges on the victory screen.
     if (game.achievements) {
-      game.achievements.unlocked = ['pathfinder', 'isle-master', 'wolfbane', 'deer-hunter', 'boar-slayer', 'crab-catcher', 'beachcomber', 'green-thumb', 'best-friend', 'treasure-hunter', 'patient-fisher', 'egg-hunter', 'beekeeper', 'forager'];
+      game.achievements.unlocked = ['pathfinder', 'isle-master', 'wolfbane', 'deer-hunter', 'boar-slayer', 'crab-catcher', 'beachcomber', 'green-thumb', 'best-friend', 'treasure-hunter', 'patient-fisher', 'egg-hunter', 'beekeeper', 'forager', 'warm-bath'];
     }
     game.state = 'won';
     // The dog that shared the isle with you, waiting out the rescue too.
@@ -1586,6 +1599,16 @@ function runSelfTest() {
     ok('eating a mushroom restores hunger and health', game.player.hunger === 30 + CONFIG.shroomFood && game.player.health === 50 + CONFIG.shroomHeal && game.player.inv.shrooms === 0);
     drawShrooms(ctx, game.shrooms, game.cam, game.sky, game.tick);
     ok('the mushroom ring and its caps draw', true);
+    // The hot spring: steam east of the landing — stand in the water
+    // and the warmth counts seconds while it mends you.
+    ok('a hot spring steams in the east grass', !!game.spring && !inSpring(game));
+    game.player.x = game.spring.x; game.player.y = game.spring.y;
+    game.player.health = 50; game.stats.soaked = 0; game.spring.soakT = 0;
+    updateSpring(game, 3);
+    ok('standing in the spring counts soaked seconds', inSpring(game) && game.stats.soaked === 3);
+    ok('the spring water mends a standing survivor', game.player.health > 56);
+    drawSpring(ctx, game.spring, game.cam, game.sky, game.tick);
+    ok('the hot spring, its boulders and its steam draw', true);
     // Achievements: deeds the stats already count earn their badges the
     // moment the cabinet is checked.
     game.stats.wolvesDriven = 10;
@@ -1607,6 +1630,9 @@ function runSelfTest() {
     game.stats.shrooms = 5;
     const freshBadges6 = checkAchievements(game);
     ok('the forager badge unlocks', freshBadges6.some((b) => b.id === 'forager'));
+    game.stats.soaked = 25;
+    const freshBadges7 = checkAchievements(game);
+    ok('the warm bath badge unlocks', freshBadges7.some((b) => b.id === 'warm-bath'));
     // The new sky, shore and cabinet dressing all draw without error.
     drawAurora(ctx, { isNight: true, darkness: 0.66 }, game.tick + 5);
     drawButterflies(ctx, game.ambient, game.cam, { isNight: false, darkness: 0 }, game.tick);
@@ -1669,7 +1695,7 @@ function runSelfTest() {
     // Quests: the chain advances as the game state satisfies each step.
     const done = updateQuests(game.quests, game);
     ok('quest chain advances', done.length > 0 && game.quests.index > 0);
-    ok('quest chain has nineteen steps', QUEST_CHAIN.length === 19);
+    ok('quest chain has twenty steps', QUEST_CHAIN.length === 20);
     // Signal fire: only from day 3, and lighting it wins the game.
     game.day = 3;
     game.player.inv.wood = 30; game.player.inv.stone = 10;
@@ -1756,6 +1782,7 @@ if (shotMode) {
   game.hens = createHens();
   game.hive = createHive();
   game.shrooms = createShrooms();
+  game.spring = createSpring();
   game.achievements = createAchievements();
   game.weather = createWeather();
   game.quests = createQuestLog();

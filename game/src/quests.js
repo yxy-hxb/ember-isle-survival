@@ -1,5 +1,5 @@
 // Ember Isle — quests. A shipwrecked survivor needs more than "survive": a chain
-// of nineteen goals turns gathering into a plan and gives the game an ending —
+// of twenty goals turns gathering into a plan and gives the game an ending —
 // light the signal fire and escape. Each step also shows its live progress, so
 // the next goal is always visible at a glance. One file, one job: the quest
 // chain, its progress, and what completing a step earns.
@@ -21,6 +21,7 @@ export const QUEST_CHAIN = [
   { id: 'egg', title: 'Gather a hen\'s egg', hint: 'Hens scratch the grass — walk slow, take an egg (E), eat it with Q' },
   { id: 'honey', title: 'Take honey from the wild hive', hint: 'West of the landing, a hive hangs in an old tree — take the comb (E), eat it with Q' },
   { id: 'shroom', title: 'Pick a wild mushroom', hint: 'Red caps ring the grass south of the landing — pick one (E), eat it with Q' },
+  { id: 'spring', title: 'Bathe in the hot spring', hint: 'East of the landing, steam rises off warm water — stand in it and mend' },
   { id: 'boarhunt', title: 'Hunt a wild boar', hint: 'It charges — sidestep the rush, then spear it' },
   { id: 'feast', title: 'Cook a meat feast', hint: 'Roast venison or pork at the fire (C)' },
   { id: 'dog', title: 'Befriend the stray dog', hint: 'Feed it raw meat or pork — stand close, press F' },
@@ -84,6 +85,11 @@ export function questProgress(log, game) {
     const up = game.shrooms ? shroomsReady(game.shrooms) : 0;
     return up > 0 ? `${up} cap${up === 1 ? '' : 's'} up in the ring — south of the landing` : 'the ring is regrowing — rain wakes it faster';
   }
+  if (quest.id === 'spring') {
+    const soaked = Math.floor(game.stats.soaked || 0);
+    if (soaked >= CONFIG.springQuestSec) return 'warm through, mended ✓';
+    return game.spring ? `${soaked} / ${CONFIG.springQuestSec} seconds soaked — the steam is east` : 'the steam is east of the landing';
+  }
   if (quest.id === 'spear') return p.spear ? 'spear crafted ✓' : '0 / 1 spear';
   if (quest.id === 'hunt') return `${Math.min(1, game.stats.hunted || 0)} / 1 deer hunted`;
   if (quest.id === 'boarhunt') return `${Math.min(1, game.stats.boarhunted || 0)} / 1 boar hunted`;
@@ -121,6 +127,7 @@ export function updateQuests(log, game) {
     else if (quest.id === 'egg') done = (game.stats.eggs || 0) > 0;
     else if (quest.id === 'honey') done = (game.stats.honey || 0) > 0;
     else if (quest.id === 'shroom') done = (game.stats.shrooms || 0) > 0;
+    else if (quest.id === 'spring') done = (game.stats.soaked || 0) >= CONFIG.springQuestSec;
     else if (quest.id === 'spear') done = p.spear === true;
     else if (quest.id === 'hunt') done = (game.stats.hunted || 0) > 0;
     else if (quest.id === 'boarhunt') done = (game.stats.boarhunted || 0) > 0;

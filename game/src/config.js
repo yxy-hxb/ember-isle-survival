@@ -112,6 +112,10 @@ export const CONFIG = {
   shroomHeal: 20, // picked from the ring and eaten raw with Q, no fire, no cooking
   shroomRegrowSec: 40, // a picked cap pushes back up in well under a minute
   shroomSpots: 5, // the fairy ring south of the landing holds five caps at once
+  springHealPerSec: 2.4, // the hot spring's warmth: steadier than a shelter's rest, if you stand in it
+  springRadius: 50, // stand this close to the pool's heart and you are in the water
+  springQuestSec: 5, // a first real soak: five counted seconds in the spring
+  springBadgeSec: 25, // the Warm Bath badge asks twenty-five counted seconds, all told
   bloodMoonChance: 0.35, // from day 3, some nights the moon rises red
   bloodMoonWolfBonus: 2, // a blood moon's pack holds two extra wolves
   crateChance: 0.6, // most dawns, the tide leaves a supply crate on the beach
