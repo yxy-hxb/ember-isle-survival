@@ -64,6 +64,8 @@ export const sfx = {
   crate() { blip(170, 0.16, 'triangle', 0.12, 85); setTimeout(() => blip(523, 0.1, 'sine', 0.09, 784), 95); },
   yip() { blip(740, 0.07, 'triangle', 0.12, 990); setTimeout(() => blip(880, 0.09, 'triangle', 0.11, 1180), 80); },
   golden() { blip(880, 0.1, 'sine', 0.1, 880); blip(1174, 0.12, 'sine', 0.1, 1174); blip(1568, 0.2, 'sine', 0.11, 2093); },
+  trophy() { blip(659, 0.09, 'triangle', 0.11, 659); setTimeout(() => blip(880, 0.09, 'triangle', 0.11, 880), 70); setTimeout(() => blip(1318, 0.16, 'triangle', 0.11, 1568), 140); },
+  dig() { blip(120, 0.09, 'square', 0.1, 70); setTimeout(() => blip(100, 0.09, 'square', 0.09, 60), 120); setTimeout(() => blip(1568, 0.14, 'sine', 0.08, 2093), 230); },
   quest() { blip(523, 0.1, 'sine', 0.1, 523); blip(659, 0.1, 'sine', 0.1, 659); blip(784, 0.18, 'sine', 0.11, 1046); },
   dawn() { blip(440, 0.15, 'sine', 0.1, 660); blip(660, 0.2, 'sine', 0.08, 880); },
   gameOver() { blip(330, 0.3, 'triangle', 0.12, 165); blip(220, 0.45, 'triangle', 0.1, 110); },
