@@ -55,6 +55,9 @@ export const sfx = {
   swing() { blip(300, 0.08, 'square', 0.06, 150); },
   wolfDie() { blip(220, 0.25, 'sawtooth', 0.1, 55); },
   wolfHowl() { blip(420, 0.5, 'sine', 0.05, 640); },
+  thunder() { blip(90, 0.5, 'sawtooth', 0.16, 38); blip(58, 0.7, 'triangle', 0.12, 30); },
+  deerHit() { blip(240, 0.1, 'square', 0.1, 140); },
+  quest() { blip(523, 0.1, 'sine', 0.1, 523); blip(659, 0.1, 'sine', 0.1, 659); blip(784, 0.18, 'sine', 0.11, 1046); },
   dawn() { blip(440, 0.15, 'sine', 0.1, 660); blip(660, 0.2, 'sine', 0.08, 880); },
   gameOver() { blip(330, 0.3, 'triangle', 0.12, 165); blip(220, 0.45, 'triangle', 0.1, 110); },
 };

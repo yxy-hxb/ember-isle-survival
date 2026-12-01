@@ -15,8 +15,10 @@ export const CONFIG = {
   berryFood: 26,
   mealFood: 45, // cooked meal: more hunger and heals, but costs 2 berries
   mealHeal: 12,
-  grilledFood: 50, // grilled fish: the best meal, costs 1 fish at a campfire
+  grilledFood: 50, // grilled fish: a fine meal, costs 1 fish at a campfire
   grilledHeal: 15,
+  roastFood: 65, // roast venison: the finest meal on the isle, 1 meat at a campfire
+  roastHeal: 22,
   herbHeal: 18, // a medicinal herb, eaten raw with H
   healthMax: 100,
   starveDps: 2.2,
@@ -57,6 +59,13 @@ export const CONFIG = {
   gatherBerriesPerBush: 3,
   wolfHealth: 68,
   alphaHealth: 150,
+  deerHealth: 40, // two torch hits — or one clean spear thrust
+  deerWanderSpeed: 42, // a grazing deer's amble
+  deerFleeSpeed: 208, // fast — but the survivor (245) is faster
+  deerFleeRadius: 150, // a deer bolts when a hunter or a wolf comes this close
+  herdSize: 4, // the isle's deer herd, replaced as members are taken
+  deerRespawnSec: 16, // a new deer wanders in a while after one is taken
+  stormChance: 0.35, // from day 3, some rain squalls turn into thunderstorms
   wolfSpeed: 132,
   alphaSpeed: 158,
   wolfFearRadius: 190, // wolves will not enter campfire light

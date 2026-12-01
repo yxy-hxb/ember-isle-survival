@@ -1,9 +1,9 @@
 // Ember Isle — crafting. Gathering alone will not save you: wood and stone
 // become tools at a workbench, berries become a cooked meal at a campfire,
-// a caught fish becomes grilled fish — the best food on the isle — and two
-// wolf pelts become a fur cloak that soaks up bites. Every craft is a trade:
-// spend one resource to save another. One file, one job: the recipes, what
-// they need, and what they give back.
+// a caught fish becomes grilled fish, a hunted deer becomes roast venison —
+// the finest food on the isle — and two wolf pelts become a fur cloak that
+// soaks up bites. Every craft is a trade: spend one resource to save another.
+// One file, one job: the recipes, what they need, and what they give back.
 import { CONFIG, canAfford, payCost } from './config.js';
 
 /** Every craftable recipe, in the order the build menu shows them. */
@@ -52,7 +52,7 @@ export function nearCampfire(world, x, y) {
   return null;
 }
 
-/** Cook at a campfire: a fish becomes grilled fish first, else 2 berries a meal. */
+/** Cook at a campfire: a fish grills first, then venison roasts, else berries. */
 export function cookMealAtFire(player, world) {
   if (!nearCampfire(world, player.x, player.y)) return 'Cooking needs a campfire — stand by the flames (C).';
   if ((player.inv.fish || 0) > 0) {
@@ -60,14 +60,25 @@ export function cookMealAtFire(player, world) {
     player.inv.grilled = (player.inv.grilled || 0) + 1;
     return 'Grilled fish ready — press Q to eat it (+50 hunger, +15 health).';
   }
+  if ((player.inv.meat || 0) > 0) {
+    player.inv.meat -= 1;
+    player.inv.roast = (player.inv.roast || 0) + 1;
+    return 'Roast venison ready — press Q to eat it (+65 hunger, +22 health).';
+  }
   if (!canAfford(player.inv, CONFIG.mealCost)) return 'A cooked meal needs 2 berries — or grill a fish (C) if you caught one.';
   payCost(player.inv, CONFIG.mealCost);
   player.inv.meals += 1;
   return 'Cooked meal ready — press Q to eat it (+45 hunger, +12 health).';
 }
 
-/** Eat the best food you carry: grilled fish, then a cooked meal, then a berry. */
+/** Eat the best food you carry: roast venison, grilled fish, a meal, a berry. */
 export function eatBestFood(player) {
+  if ((player.inv.roast || 0) > 0) {
+    player.inv.roast -= 1;
+    player.hunger = Math.min(CONFIG.hungerMax, player.hunger + CONFIG.roastFood);
+    player.health = Math.min(CONFIG.healthMax, player.health + CONFIG.roastHeal);
+    return { kind: 'roast', food: CONFIG.roastFood };
+  }
   if ((player.inv.grilled || 0) > 0) {
     player.inv.grilled -= 1;
     player.hunger = Math.min(CONFIG.hungerMax, player.hunger + CONFIG.grilledFood);
