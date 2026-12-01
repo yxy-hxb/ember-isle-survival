@@ -1,18 +1,20 @@
 // Ember Isle — wolves. They spawn after dark, stalk the player, and refuse to
-// enter campfire light. One file, one job: wolf behaviour and nothing else.
+// enter campfire light. From the second night an ALPHA leads the pack: bigger,
+// faster, red-eyed, and it bites harder. Spike traps hurt them. One file, one
+// job: wolf behaviour and nothing else.
 import { CONFIG } from './config.js';
-import { insideFireLight, isOnLand, spawnParticles } from './world.js';
+import { insideFireLight, isOnLand, spawnParticles, spikeTrapAt } from './world.js';
 
 export function createWolfPack() {
-  return { wolves: [], spawnTimer: 6, howlTimer: 20 };
+  return { wolves: [], spawnTimer: 6, howlTimer: 20, alphaSpawnedTonight: false };
 }
 
 /** How many wolves the night should hold: more each night, capped. */
 export function wolvesForNight(day) {
-  return Math.min(1 + Math.floor(day / 1), CONFIG.maxWolves);
+  return Math.min(2 + day, CONFIG.maxWolves);
 }
 
-function spawnWolf(pack, player, rng) {
+function spawnWolf(pack, player, rng, alpha = false) {
   const angle = Math.random() * Math.PI * 2;
   const dist = 620 + Math.random() * 260;
   let x = player.x + Math.cos(angle) * dist;
@@ -21,9 +23,20 @@ function spawnWolf(pack, player, rng) {
   y = Math.max(80, Math.min(CONFIG.worldH - 80, y));
   if (!isOnLand(x, y)) { x = player.x + 420; y = player.y; }
   pack.wolves.push({
-    x, y, hp: CONFIG.wolfHealth, speed: CONFIG.wolfSpeed * (0.9 + Math.random() * 0.25),
-    biteTimer: 0, state: 'stalk', pause: 0, dir: 1, growl: 0,
+    x, y,
+    hp: alpha ? CONFIG.alphaHealth : CONFIG.wolfHealth,
+    maxHp: alpha ? CONFIG.alphaHealth : CONFIG.wolfHealth,
+    speed: (alpha ? CONFIG.alphaSpeed : CONFIG.wolfSpeed) * (0.9 + Math.random() * 0.25),
+    bite: alpha ? CONFIG.alphaBite : CONFIG.wolfBite,
+    alpha,
+    biteTimer: 0, state: 'stalk', pause: 0, dir: 1, growl: 0, flashT: 0,
   });
+}
+
+/** The alpha leads the pack: one per night from night 2, bigger and red-eyed. */
+export function spawnAlphaWolf(pack, player) {
+  spawnWolf(pack, player, Math.random, true);
+  pack.alphaSpawnedTonight = true;
 }
 
 export function updateWolves(pack, dt, player, world, isNight, day, onBite, onHowl) {
@@ -35,11 +48,15 @@ export function updateWolves(pack, dt, player, world, isNight, day, onBite, onHo
       spawnWolf(pack, player, Math.random);
       pack.spawnTimer = 7 + Math.random() * 6;
     }
+    if (day >= 2 && !pack.alphaSpawnedTonight) spawnAlphaWolf(pack, player);
     pack.howlTimer -= dt;
     if (pack.howlTimer <= 0) { pack.howlTimer = 18 + Math.random() * 14; onHowl(); }
+  } else {
+    pack.alphaSpawnedTonight = false;
   }
   for (const w of pack.wolves) {
     w.biteTimer -= dt;
+    w.flashT = Math.max(0, (w.flashT || 0) - dt); // the white hit-flash fades fast
     const dx = player.x - w.x;
     const dy = player.y - w.y;
     const dist = Math.hypot(dx, dy) || 1;
@@ -71,6 +88,14 @@ export function updateWolves(pack, dt, player, world, isNight, day, onBite, onHo
       w.biteTimer = CONFIG.wolfBiteCooldownSec;
       onBite(w);
     }
+    // A spike trap springs whenever a wolf steps on it, circling or stalking.
+    const trap = spikeTrapAt(world, w.x, w.y);
+    if (trap && w.state !== 'flee') {
+      w.hp -= CONFIG.spikeDamage;
+      w.state = 'flee';
+      w.pause = 1.8;
+      spawnParticles(world, w.x, w.y, '#ffb347', 14, 110);
+    }
     w.growl = Math.max(0, w.growl - dt);
     // Wolves stay on the island.
     w.x = Math.max(60, Math.min(CONFIG.worldW - 60, w.x));
@@ -79,22 +104,24 @@ export function updateWolves(pack, dt, player, world, isNight, day, onBite, onHo
   pack.wolves = pack.wolves.filter((w) => w.hp > 0);
 }
 
-/** A torch swing hits every wolf in range and arc in front of the player. */
-export function swingTorch(pack, player, world, angle) {
-  let hits = 0;
+/** A torch (or spear) swing hits every wolf in range and arc in front of the player.
+ *  Returns the wolves it struck, so the caller can show the damage it dealt. */
+export function swingTorch(pack, player, world, angle, damage = CONFIG.torchDamage, range = CONFIG.torchSwingRange, arc = CONFIG.torchSwingArc) {
+  const struck = [];
   for (const w of pack.wolves) {
     const d = Math.hypot(w.x - player.x, w.y - player.y);
-    if (d > CONFIG.torchSwingRange + 26) continue;
+    if (d > range + 26) continue;
     const a = Math.atan2(w.y - player.y, w.x - player.x);
     let diff = Math.abs(a - angle);
     if (diff > Math.PI) diff = Math.PI * 2 - diff;
-    if (diff < CONFIG.torchSwingArc) {
-      w.hp -= CONFIG.torchDamage;
+    if (diff < arc) {
+      w.hp -= damage;
+      w.flashT = 0.18; // the hit reads instantly: the wolf flashes white
       w.state = 'flee';
       w.pause = 1.6;
       spawnParticles(world, w.x, w.y, '#ffb347', 10, 90);
-      hits++;
+      struck.push(w);
     }
   }
-  return hits;
+  return struck;
 }

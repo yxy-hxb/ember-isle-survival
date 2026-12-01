@@ -5,7 +5,7 @@ export const CONFIG = {
   viewH: 720,
   worldW: 2200,
   worldH: 1500,
-  playerSpeed: 235,
+  playerSpeed: 245,
   playerRadius: 20,
   dayLengthSec: 120, // one full day+night cycle
   nightStart: 0.55, // fraction of the day clock when dusk begins
@@ -13,28 +13,46 @@ export const CONFIG = {
   hungerMax: 100,
   hungerDrainPerSec: 0.55, // a careful player eats about once a day
   berryFood: 26,
+  mealFood: 45, // cooked meal: more hunger and heals, but costs 2 berries
+  mealHeal: 12,
   healthMax: 100,
   starveDps: 2.2,
   shelterHealPerSec: 1.6,
   wolfBite: 9,
+  alphaBite: 14,
   wolfBiteCooldownSec: 1.1,
   torchSwingRange: 78,
+  spearSwingRange: 118, // a crafted spear reaches much further than a torch
   torchSwingArc: 1.9,
+  spearSwingArc: 2.2,
   torchDamage: 34,
-  torchLightRadius: 210,
-  campfireLightRadius: 260,
+  spearDamage: 55,
+  spikeDamage: 20, // a wolf that steps on a spike trap is hurt and flees
+  torchLightRadius: 240,
+  campfireLightRadius: 320,
+  signalLightRadius: 380,
   campfireCost: { wood: 5, stone: 3 },
   shelterCost: { wood: 8 },
   torchCost: { wood: 2 },
-  gatherRange: 92,
+  workbenchCost: { wood: 6, stone: 4 },
+  axeCost: { wood: 3, stone: 2 }, // crafted at the workbench
+  spearCost: { wood: 4, stone: 2 }, // crafted at the workbench
+  spikeCost: { wood: 4 },
+  signalCost: { wood: 10, stone: 6 }, // the escape: light it on day 3+
+  mealCost: { berries: 2 }, // cooked at a campfire
+  gatherRange: 96,
   gatherWoodPerTree: 3,
+  gatherWoodPerTreeAxe: 6, // a stone axe doubles every chop
   gatherStonePerRock: 2,
+  gatherStonePerRockAxe: 4,
   gatherBerriesPerBush: 3,
   wolfHealth: 68,
+  alphaHealth: 150,
   wolfSpeed: 132,
+  alphaSpeed: 158,
   wolfFearRadius: 190, // wolves will not enter campfire light
-  maxWolves: 5,
-  dayScorePerDay: 100,
+  maxWolves: 7,
+  questHeal: 10, // finishing a quest steadies you: +10 health
 };
 
 // Cost label helpers used by the build menu and the HUD.

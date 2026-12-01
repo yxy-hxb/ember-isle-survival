@@ -1,0 +1,61 @@
+// Ember Isle — minimap. A live map of the isle in the corner of the screen: the
+// island, the pond, your camp, and every wolf hunting you, all as dots. One
+// file, one job: turn world positions into map pixels and draw the legend.
+import { CONFIG } from './config.js';
+
+const MAP_W = 150;
+const MAP_H = 108;
+
+/** World -> minimap pixel, keeping the island's ellipse inside the panel. */
+export function worldToMap(x, y) {
+  return {
+    x: ((x / CONFIG.worldW) * (MAP_W - 16)) + 8,
+    y: ((y / CONFIG.worldH) * (MAP_H - 16)) + 8,
+  };
+}
+
+/** The minimap panel: island, pond, camp, player and wolves. */
+export function drawMinimap(ctx, game) {
+  const x0 = CONFIG.viewW - MAP_W - 12;
+  const y0 = CONFIG.viewH - MAP_H - 12;
+  ctx.fillStyle = 'rgba(10,16,10,0.66)';
+  ctx.beginPath(); ctx.roundRect(x0, y0, MAP_W, MAP_H, 10); ctx.fill();
+  ctx.save();
+  ctx.translate(x0, y0);
+  // Ocean, then the island's sand and grass, shrunk to fit.
+  ctx.fillStyle = '#1d5c96';
+  ctx.beginPath(); ctx.roundRect(6, 6, MAP_W - 12, MAP_H - 12, 8); ctx.fill();
+  ctx.fillStyle = '#6faf4e';
+  ctx.beginPath(); ctx.ellipse(MAP_W / 2, MAP_H / 2, (MAP_W - 16) / 2, (MAP_H - 16) / 2, 0, 0, Math.PI * 2); ctx.fill();
+  // The pond.
+  if (game.world.pond) {
+    const pond = worldToMap(game.world.pond.x, game.world.pond.y);
+    ctx.fillStyle = '#4fa8dd';
+    ctx.beginPath(); ctx.arc(pond.x, pond.y, 5, 0, Math.PI * 2); ctx.fill();
+  }
+  const dot = (wx, wy, color, r = 3) => {
+    const p = worldToMap(wx, wy);
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
+  };
+  // Camp: fires burn orange, shelters green, the workbench brown.
+  for (const f of game.world.fires) dot(f.x, f.y, '#ffb347', 3.5);
+  for (const s of game.world.shelters) dot(s.x, s.y, '#8fe388', 3);
+  for (const w of game.world.workbenches) dot(w.x, w.y, '#c9a25e', 3);
+  for (const s of game.world.signals) dot(s.x, s.y, s.lit ? '#ffd23d' : '#ffe9a8', s.lit ? 5 : 3);
+  // Wolves hunt in red — an alpha is a bigger red dot.
+  for (const w of game.pack.wolves) dot(w.x, w.y, '#ff5a3c', w.alpha ? 5 : 3);
+  // You, in the middle of it all: a white dot with a ring.
+  const you = worldToMap(game.player.x, game.player.y);
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(you.x, you.y, 4, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(you.x, you.y, 6.5, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+  // Legend, one line under the map.
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.font = '11px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('MAP · ● you  ● wolf  ● fire', x0 + MAP_W / 2, y0 + MAP_H - 4);
+}

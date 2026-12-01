@@ -3,10 +3,15 @@
 // rendering together; nothing here draws a pixel itself.
 import { CONFIG, canAfford, payCost } from './config.js';
 import { sfx, unlockAudio } from './audio.js';
-import { createWorld, nearestResource, spawnParticles, addFloater, updateParticles, nearestShelter, insideFireLight } from './world.js';
-import { createWolfPack, updateWolves, swingTorch } from './wolves.js';
+import { createWorld, nearestResource, spawnParticles, addFloater, updateParticles, nearestShelter, nearestWorkbench, insideFireLight } from './world.js';
+import { createWolfPack, updateWolves, swingTorch, spawnAlphaWolf } from './wolves.js';
+import { RECIPES, craftableReason, craftRecipe, cookMealAtFire, eatBestFood } from './crafting.js';
+import { createQuestLog, currentQuest, updateQuests } from './quests.js';
+import { createWeather, updateWeather } from './weather.js';
+import { createEffects, shakeScreen, flashHurt, addDamageNumber, updateEffects, shakeOffset, drawHurtFlash, drawDamageNumbers } from './effects.js';
+import { drawMinimap } from './minimap.js';
 import { createInput } from './input.js';
-import { drawWorld, drawPlayer, drawWolves, drawNightOverlay, drawHUD, drawTitle, drawPaused, drawGameOver, skyFor } from './render.js';
+import { drawWorld, drawPlayer, drawWolves, drawNightOverlay, drawRain, drawHUD, drawTitle, drawPaused, drawGameOver, drawVictory, skyFor } from './render.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -27,24 +32,28 @@ const shotMode = params.get('shot'); // title | day | night | over
 const selfTest = params.get('autotest') === '1';
 
 export const game = {
-  state: 'title', // title | playing | paused | over
+  state: 'title', // title | playing | paused | over | won
   time: 0.08, // day clock 0..1 (0 = dawn)
   day: 1,
   bestDays: 0,
   player: null,
   world: null,
   pack: null,
+  weather: null,
+  quests: null,
+  fx: null, // hit feedback: shake, hurt flash, damage numbers
   cam: { x: 0, y: 0 },
   sky: skyFor(0.08),
   buildOpen: false,
   buildChoice: null,
   toasts: [],
-  stats: { gathered: 0, built: 0, wolvesDriven: 0, eaten: 0 },
+  stats: { gathered: 0, gatheredWood: 0, built: 0, wolvesDriven: 0, eaten: 0, cooked: 0 },
   tick: 0,
   swingCooldown: 0,
   gatherCooldown: 0,
   frozenTime: false, // staged screenshots hold the clock still
   testLog: [],
+  winTimer: 0, // the signal fire burns a few seconds, then rescue arrives
 };
 
 try { game.bestDays = Number(localStorage.getItem('ember-isle-best') || 0) || 0; } catch { game.bestDays = 0; }
@@ -52,8 +61,9 @@ try { game.bestDays = Number(localStorage.getItem('ember-isle-best') || 0) || 0;
 function newPlayer(x, y) {
   return {
     x, y, health: CONFIG.healthMax, hunger: 80,
-    inv: { wood: 0, stone: 0, berries: 2 },
-    torch: false, moving: false, faceX: 1, faceY: 0,
+    inv: { wood: 0, stone: 0, berries: 2, meals: 0 },
+    torch: false, axe: false, spear: false,
+    moving: false, faceX: 1, faceY: 0,
     swingT: 0, swingAngle: 0, hurtT: 0,
   };
 }
@@ -61,14 +71,18 @@ function newPlayer(x, y) {
 function startGame() {
   game.world = createWorld();
   game.pack = createWolfPack();
+  game.weather = createWeather();
+  game.quests = createQuestLog();
+  game.fx = createEffects();
   game.player = newPlayer(CONFIG.worldW / 2, CONFIG.worldH / 2 + 40);
   game.time = 0.08;
   game.day = 1;
   game.buildOpen = false;
   game.buildChoice = null;
   game.toasts = [];
-  game.stats = { gathered: 0, built: 0, wolvesDriven: 0, eaten: 0 };
+  game.stats = { gathered: 0, gatheredWood: 0, built: 0, wolvesDriven: 0, eaten: 0, cooked: 0 };
   game.frozenTime = false;
+  game.winTimer = 0;
   game.state = 'playing';
   game.sky = skyFor(game.time);
   toast('Day 1 — gather wood, stone and berries before dark!');
@@ -90,13 +104,19 @@ function gameOver() {
   statusEl.textContent = `Game over. You survived ${game.day} days.`;
 }
 
-game.canBuild = (kind) => {
-  const p = game.player;
-  if (kind === 'fire') return canAfford(p.inv, CONFIG.campfireCost);
-  if (kind === 'shelter') return canAfford(p.inv, CONFIG.shelterCost);
-  if (kind === 'torch') return !p.torch && canAfford(p.inv, CONFIG.torchCost);
-  return false;
-};
+/** The signal fire is lit: rescue is coming, and the game is won. */
+function winGame() {
+  game.state = 'won';
+  if (game.day > game.bestDays) {
+    game.bestDays = game.day;
+    try { localStorage.setItem('ember-isle-best', String(game.bestDays)); } catch { /* storage may be blocked */ }
+  }
+  sfx.dawn();
+  statusEl.textContent = `Rescued! You escaped Ember Isle after ${game.day} days.`;
+}
+
+game.craftReason = (recipe) => craftableReason(recipe, game.player.inv, game.world, game.day);
+game.recipeById = (id) => RECIPES.find((r) => r.id === id);
 
 function tryGather() {
   const p = game.player;
@@ -106,14 +126,19 @@ function tryGather() {
   game.gatherCooldown = 0.28;
   const node = found.node;
   node.hp -= 1;
+  if (found.kind === 'tree') node.shakeT = 0.35; // the chop visibly shakes the tree
+  // A stone axe doubles the yield of every chop and crack.
+  const woodPer = p.axe ? CONFIG.gatherWoodPerTreeAxe : CONFIG.gatherWoodPerTree;
+  const stonePer = p.axe ? CONFIG.gatherStonePerRockAxe : CONFIG.gatherStonePerRock;
   if (found.kind === 'tree') {
-    p.inv.wood += CONFIG.gatherWoodPerTree;
-    addFloater(game.world, node.x, node.y - 30, `+${CONFIG.gatherWoodPerTree} WOOD`, '#ffd27a');
+    p.inv.wood += woodPer;
+    game.stats.gatheredWood += woodPer;
+    addFloater(game.world, node.x, node.y - 30, `+${woodPer} WOOD`, '#ffd27a');
     spawnParticles(game.world, node.x, node.y - 10, '#7ec850', 8);
     sfx.chop();
   } else if (found.kind === 'rock') {
-    p.inv.stone += CONFIG.gatherStonePerRock;
-    addFloater(game.world, node.x, node.y - 24, `+${CONFIG.gatherStonePerRock} STONE`, '#dfe3e8');
+    p.inv.stone += stonePer;
+    addFloater(game.world, node.x, node.y - 24, `+${stonePer} STONE`, '#dfe3e8');
     spawnParticles(game.world, node.x, node.y - 8, '#b9bec6', 8);
     sfx.chop();
   } else {
@@ -136,33 +161,49 @@ function tryGather() {
 
 function tryBuildAt(wx, wy) {
   const p = game.player;
-  const kind = game.buildChoice;
-  if (!kind) return;
-  if (kind === 'torch') {
-    if (!game.canBuild('torch')) { toast('Need 2 wood for a torch.'); return; }
-    payCost(p.inv, CONFIG.torchCost);
-    p.torch = true;
+  const recipe = game.recipeById(game.buildChoice);
+  if (!recipe) return;
+  const reason = game.craftReason(recipe);
+  if (reason) { toast(reason); return; }
+  // Tools are crafted on the spot, not placed on the ground.
+  if (recipe.id === 'torch' || recipe.id === 'axe' || recipe.id === 'spear') {
+    craftRecipe(recipe, p, game.world);
     game.stats.built += 1;
-    toast('Torch crafted — Space swings it, and it lights the dark.');
+    toast(recipe.id === 'torch'
+      ? 'Torch crafted — Space swings it, and it lights the dark.'
+      : recipe.id === 'axe'
+        ? 'Stone axe crafted — every chop now gathers double!'
+        : 'Spear crafted — Space swings further and hits harder!');
     sfx.build();
     game.buildChoice = null;
     game.buildOpen = false;
     return;
   }
-  if (Math.hypot(wx - p.x, wy - p.y) > 170) { toast('Too far — build near yourself.'); return; }
-  if (kind === 'fire') {
-    if (!game.canBuild('fire')) { toast('Campfire needs 5 wood + 3 stone.'); return; }
-    payCost(p.inv, CONFIG.campfireCost);
+  if (Math.hypot(wx - p.x, wy - p.y) > 200) { toast('Too far — build near yourself.'); return; }
+  craftRecipe(recipe, p, game.world);
+  if (recipe.id === 'fire') {
     game.world.fires.push({ x: wx, y: wy });
     spawnParticles(game.world, wx, wy - 8, '#ffb347', 22, 120);
-  } else if (kind === 'shelter') {
-    if (!game.canBuild('shelter')) { toast('Shelter needs 8 wood.'); return; }
-    payCost(p.inv, CONFIG.shelterCost);
+    toast('Campfire built — its light keeps wolves away!');
+  } else if (recipe.id === 'shelter') {
     game.world.shelters.push({ x: wx, y: wy });
     spawnParticles(game.world, wx, wy - 8, '#8fe388', 18, 100);
+    toast('Shelter built — rest near it to heal.');
+  } else if (recipe.id === 'workbench') {
+    game.world.workbenches.push({ x: wx, y: wy });
+    spawnParticles(game.world, wx, wy - 8, '#c9a25e', 18, 100);
+    toast('Workbench built — craft an axe or a spear (B, then 5 or 6)!');
+  } else if (recipe.id === 'spikes') {
+    game.world.spikes.push({ x: wx, y: wy });
+    spawnParticles(game.world, wx, wy - 8, '#ffb347', 14, 100);
+    toast('Spike trap set — wolves that step on it are hurt!');
+  } else if (recipe.id === 'signal') {
+    game.world.signals.push({ x: wx, y: wy, lit: true });
+    spawnParticles(game.world, wx, wy - 30, '#ffd23d', 30, 140);
+    game.winTimer = 2.5; // the fire catches, rescue turns toward the isle
+    toast('The signal fire burns — rescue is coming!');
   }
   game.stats.built += 1;
-  toast(kind === 'fire' ? 'Campfire built — its light keeps wolves away!' : 'Shelter built — rest near it to heal.');
   sfx.build();
   game.buildChoice = null;
   game.buildOpen = false;
@@ -170,33 +211,44 @@ function tryBuildAt(wx, wy) {
 
 function eatBerry() {
   const p = game.player;
-  if (p.inv.berries <= 0) { toast('No berries — gather some from bushes.'); return; }
-  if (p.hunger >= CONFIG.hungerMax) { toast('Already full.'); return; }
-  p.inv.berries -= 1;
-  p.hunger = Math.min(CONFIG.hungerMax, p.hunger + CONFIG.berryFood);
+  if (p.hunger >= CONFIG.hungerMax && p.health >= CONFIG.healthMax) { toast('Already full and healthy.'); return; }
+  const meal = eatBestFood(p);
+  if (!meal) { toast('Nothing to eat — gather berries from bushes.'); return; }
   game.stats.eaten += 1;
-  addFloater(game.world, p.x, p.y - 34, `+${CONFIG.berryFood} HUNGER`, '#ff8a9a');
+  addFloater(game.world, p.x, p.y - 34, `+${meal.food} HUNGER`, meal.kind === 'meal' ? '#ffb347' : '#ff8a9a');
   sfx.eat();
+}
+
+function cookMeal() {
+  const msg = cookMealAtFire(game.player, game.world);
+  if (msg.startsWith('Cooked meal')) { game.stats.cooked += 1; sfx.build(); }
+  toast(msg);
 }
 
 function swing() {
   const p = game.player;
-  if (!p.torch || game.swingCooldown > 0) return;
+  if ((!p.torch && !p.spear) || game.swingCooldown > 0) return;
   game.swingCooldown = 0.45;
   p.swingT = 0.28;
   p.swingAngle = Math.atan2(p.faceY, p.faceX);
   sfx.swing();
-  const hits = swingTorch(game.pack, p, game.world, p.swingAngle);
-  if (hits > 0) {
-    game.stats.wolvesDriven += hits;
-    toast(hits === 1 ? 'Wolf driven off!' : `${hits} wolves driven off!`);
+  // A spear out-reaches and out-hits a torch; a torch is the fallback.
+  const damage = p.spear ? CONFIG.spearDamage : CONFIG.torchDamage;
+  const range = p.spear ? CONFIG.spearSwingRange : CONFIG.torchSwingRange;
+  const arc = p.spear ? CONFIG.spearSwingArc : CONFIG.torchSwingArc;
+  const struck = swingTorch(game.pack, p, game.world, p.swingAngle, damage, range, arc);
+  for (const w of struck) addDamageNumber(game.fx, w.x, w.y - 30, `-${damage}`, '#ffb347');
+  if (struck.length > 0) {
+    game.stats.wolvesDriven += struck.length;
+    toast(struck.length === 1 ? 'Wolf driven off!' : `${struck.length} wolves driven off!`);
     sfx.wolfDie();
   }
 }
 
-// ---------- per-frame update ----------
+// ---------- per-frame update: one system per job, called in order ----------
 
-function update(dt) {
+/** Cooldowns, toasts and hit feedback tick down every frame. */
+function updateTimers(dt) {
   const p = game.player;
   game.tick += dt;
   game.swingCooldown = Math.max(0, game.swingCooldown - dt);
@@ -205,8 +257,12 @@ function update(dt) {
   p.hurtT = Math.max(0, p.hurtT - dt);
   for (const t of game.toasts) t.life -= dt;
   game.toasts = game.toasts.filter((t) => t.life > 0);
+  updateEffects(game.fx, dt);
+}
 
-  // Movement.
+/** WASD movement, clamped to the island's edge. */
+function updatePlayerMovement(dt) {
+  const p = game.player;
   let mx = 0, my = 0;
   if (input.keys.has('up')) my -= 1;
   if (input.keys.has('down')) my += 1;
@@ -231,7 +287,11 @@ function update(dt) {
   }
   p.x = Math.max(40, Math.min(CONFIG.worldW - 40, p.x));
   p.y = Math.max(40, Math.min(CONFIG.worldH - 40, p.y));
+}
 
+/** Mouse aim, clicks and one-shot keys: gather, eat, cook, swing, build. */
+function updateInteraction(dt) {
+  const p = game.player;
   // Mouse aim: the player faces the cursor; click gathers or places a build.
   const scale = canvas.width / canvas.getBoundingClientRect().width;
   const mwx = game.cam.x + input.mouse.x * scale;
@@ -249,64 +309,113 @@ function update(dt) {
   }
   if (input.consumePressed('KeyE')) tryGather();
   if (input.consumePressed('KeyQ')) eatBerry();
+  if (input.consumePressed('KeyC')) cookMeal();
   if (input.consumePressed('Space')) swing();
   if (input.consumePressed('KeyB')) {
     game.buildOpen = !game.buildOpen;
     if (!game.buildOpen) game.buildChoice = null;
   }
   if (game.buildOpen) {
-    if (input.consumePressed('Digit1')) game.buildChoice = 'fire';
-    if (input.consumePressed('Digit2')) game.buildChoice = 'shelter';
-    if (input.consumePressed('Digit3')) game.buildChoice = 'torch';
+    // Build & craft menu: 1 campfire … 8 signal fire.
+    const digitCodes = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8'];
+    digitCodes.forEach((code, i) => {
+      if (input.consumePressed(code) && RECIPES[i]) game.buildChoice = RECIPES[i].id;
+    });
   }
+}
 
-  // Day clock.
-  if (!game.frozenTime) {
-    const prevTime = game.time;
-    game.time += dt / CONFIG.dayLengthSec;
-    if (game.time >= 1) {
-      game.time -= 1;
-      game.day += 1;
-      toast(`Day ${game.day} — you survived the night!`);
-      sfx.dawn();
-    }
-    if (prevTime < CONFIG.nightStart && game.time >= CONFIG.nightStart) {
-      toast('Night falls — wolves are coming. Stay by the fire!');
-    }
+/** The day clock: dusk warnings, new days at dawn. */
+function updateDayClock(dt) {
+  if (game.frozenTime) return;
+  const prevTime = game.time;
+  game.time += dt / CONFIG.dayLengthSec;
+  if (game.time >= 1) {
+    game.time -= 1;
+    game.day += 1;
+    toast(`Day ${game.day} — you survived the night!`);
+    sfx.dawn();
+  }
+  if (prevTime < CONFIG.nightStart && game.time >= CONFIG.nightStart) {
+    toast('Night falls — wolves are coming. Stay by the fire!');
   }
   game.sky = skyFor(game.time);
+}
 
-  // Hunger, starvation, shelter healing.
+/** Hunger drains, starving hurts, shelter heals. Returns true if the game ends. */
+function updateSurvivalNeeds(dt) {
+  const p = game.player;
   p.hunger = Math.max(0, p.hunger - CONFIG.hungerDrainPerSec * dt);
   if (p.hunger <= 0) {
     p.health -= CONFIG.starveDps * dt;
     if (Math.random() < dt * 0.5) toast('You are starving — eat berries (Q)!');
-    if (p.health <= 0) { p.health = 0; gameOver(); return; }
+    if (p.health <= 0) { p.health = 0; gameOver(); return true; }
   }
   const shelter = nearestShelter(game.world, p.x, p.y);
   if (shelter && p.health < CONFIG.healthMax) {
     p.health = Math.min(CONFIG.healthMax, p.health + CONFIG.shelterHealPerSec * dt);
   }
+  return false;
+}
 
-  // Wolves.
+/** Wolves stalk, bite and flee; embers and pickup sparkles drift. */
+function updateCombat(dt) {
+  const p = game.player;
   updateWolves(game.pack, dt, p, game.world, game.sky.isNight, game.day,
     (wolf) => {
-      p.health -= CONFIG.wolfBite;
+      const bite = wolf.bite || CONFIG.wolfBite;
+      p.health -= bite;
       p.hurtT = 0.5;
-      addFloater(game.world, p.x, p.y - 34, `-${CONFIG.wolfBite} HP`, '#ff6a5a');
+      // A bite reads three ways at once: shake, red flash, damage number.
+      shakeScreen(game.fx, 0.35);
+      flashHurt(game.fx);
+      addDamageNumber(game.fx, p.x, p.y - 34, `-${bite} HP`, '#ff6a5a');
       spawnParticles(game.world, p.x, p.y, '#ff6a5a', 10, 100);
       sfx.hurt();
       if (p.health <= 0) { p.health = 0; gameOver(); }
     },
     () => sfx.wolfHowl(),
   );
-
   updateParticles(game.world, dt);
+}
 
-  // Camera follows the player, clamped to the world.
-  game.cam.x = Math.max(0, Math.min(CONFIG.worldW - CONFIG.viewW, p.x - CONFIG.viewW / 2));
-  game.cam.y = Math.max(0, Math.min(CONFIG.worldH - CONFIG.viewH, p.y - CONFIG.viewH / 2));
+/** The camera eases after the player instead of snapping to them. */
+function updateCameraFollow(dt) {
+  const p = game.player;
+  const tx = Math.max(0, Math.min(CONFIG.worldW - CONFIG.viewW, p.x - CONFIG.viewW / 2));
+  const ty = Math.max(0, Math.min(CONFIG.worldH - CONFIG.viewH, p.y - CONFIG.viewH / 2));
+  const ease = 1 - Math.exp(-8 * dt);
+  game.cam.x += (tx - game.cam.x) * ease;
+  game.cam.y += (ty - game.cam.y) * ease;
+}
 
+function update(dt) {
+  updateTimers(dt);
+  updatePlayerMovement(dt);
+  updateInteraction(dt);
+
+  // Weather: rain squalls water the berries and dim the fires.
+  const weatherEvent = updateWeather(game.weather, dt, game.day, game.world);
+  if (weatherEvent === 'rain-start') toast('🌧 Rain squall — berries regrow, fires burn low!');
+  if (weatherEvent === 'rain-end') toast('The rain passes. The isle steams in the sun.');
+
+  // Quests: advance the chain and celebrate each step.
+  for (const quest of updateQuests(game.quests, game)) {
+    toast(`★ Quest complete: ${quest.title} (+${CONFIG.questHeal} health)`);
+    sfx.build();
+  }
+
+  // The signal fire burns: rescue arrives a few seconds after it is lit.
+  if (game.winTimer > 0) {
+    game.winTimer -= dt;
+    if (game.winTimer <= 0) { winGame(); return; }
+  }
+
+  updateDayClock(dt);
+  if (updateSurvivalNeeds(dt)) return;
+  updateCombat(dt);
+  updateCameraFollow(dt);
+
+  const p = game.player;
   statusEl.textContent = `Day ${game.day}, ${game.sky.isNight ? 'night' : 'day'}. Health ${Math.ceil(p.health)}, hunger ${Math.ceil(p.hunger)}.`;
 }
 
@@ -314,10 +423,23 @@ function update(dt) {
 
 function render() {
   ctx.clearRect(0, 0, CONFIG.viewW, CONFIG.viewH);
+  // Screen shake: a bite jolts the camera for a split second.
+  ctx.save();
+  const shake = shakeOffset(game.fx);
+  if (shake.x !== 0 || shake.y !== 0) ctx.translate(shake.x, shake.y);
   const sky = drawWorld(ctx, game.world, game.cam, game.time, game.tick);
   drawWolves(ctx, game.pack, game.cam, sky, game.tick);
   drawPlayer(ctx, game.player, game.cam, sky, game.tick);
-  drawNightOverlay(ctx, game.world, game.player, game.cam, sky);
+  drawNightOverlay(ctx, game.world, game.player, game.cam, sky, game.weather);
+  drawRain(ctx, game.weather);
+  drawDamageNumbers(ctx, game.fx, game.cam);
+  // Dusk burns orange over the whole scene — the sky itself warns you.
+  if (sky.duskF > 0) {
+    ctx.fillStyle = `rgba(255,130,50,${sky.duskF * 0.13})`;
+    ctx.fillRect(0, 0, CONFIG.viewW, CONFIG.viewH);
+  }
+  ctx.restore();
+  drawHurtFlash(ctx, game.fx);
   // Sun / moon in the sky (screen space, above the world).
   if (!sky.isNight) {
     ctx.fillStyle = '#ffdf3d';
@@ -341,6 +463,7 @@ function render() {
   if (game.state === 'title') drawTitle(ctx, game);
   else if (game.state === 'paused') drawPaused(ctx);
   else if (game.state === 'over') drawGameOver(ctx, game);
+  else if (game.state === 'won') drawVictory(ctx, game);
 }
 
 // ---------- input wiring ----------
@@ -349,7 +472,7 @@ const input = createInput(canvas);
 input.onKey = (code) => {
   unlockAudio();
   if (code === 'Enter') {
-    if (game.state === 'title' || game.state === 'over') startGame();
+    if (game.state === 'title' || game.state === 'over' || game.state === 'won') startGame();
     else if (game.state === 'paused') game.state = 'playing';
     return;
   }
@@ -361,55 +484,134 @@ input.onKey = (code) => {
 };
 canvas.addEventListener('mousedown', () => {
   unlockAudio();
-  if (game.state === 'title' || game.state === 'over') startGame();
+  if (game.state === 'title' || game.state === 'over' || game.state === 'won') startGame();
   else if (game.state === 'paused') game.state = 'playing';
 });
 
 // ---------- ?shot= staged scenes (real gameplay state, frozen for the camera) ----------
+// Every staged shot shows the full survival kit at once: gathered goods, a built
+// campfire + shelter + workbench + spike traps, tools in hand, a quest on the
+// tracker, and wolves as the threat — readable at a glance when shrunk.
+
+function stageCamp(p, opts = {}) {
+  p.inv.wood = 18; p.inv.stone = 12; p.inv.berries = 8; p.inv.meals = 2;
+  p.torch = true; p.axe = true; p.spear = true;
+  game.world.fires.push({ x: p.x + 150, y: p.y - 40 });
+  game.world.shelters.push({ x: p.x - 190, y: p.y + 90 });
+  game.world.workbenches.push({ x: p.x + 230, y: p.y + 110 });
+  game.world.spikes.push({ x: p.x - 60, y: p.y - 150 }, { x: p.x + 60, y: p.y + 180 }, { x: p.x - 240, y: p.y - 60 });
+  game.world.signals.push({ x: p.x - 330, y: p.y - 150, lit: false });
+  game.stats.built = 5; game.stats.gathered = 14; game.stats.gatheredWood = 24;
+  game.stats.wolvesDriven = 3; game.stats.cooked = 2;
+  if (opts.day) game.day = opts.day;
+}
+
+function stageWolf(x, y, alpha = false, hp = null) {
+  game.pack.wolves.push({
+    x, y,
+    hp: hp ?? (alpha ? CONFIG.alphaHealth : CONFIG.wolfHealth),
+    maxHp: alpha ? CONFIG.alphaHealth : CONFIG.wolfHealth,
+    speed: alpha ? CONFIG.alphaSpeed : CONFIG.wolfSpeed,
+    bite: alpha ? CONFIG.alphaBite : CONFIG.wolfBite,
+    alpha, biteTimer: 0, state: 'stalk', pause: 0,
+    dir: x < game.player.x ? 1 : -1, growl: 0.6, flashT: 0,
+  });
+}
 
 function stageShot(mode) {
   startGame();
+  game.toasts = []; // staged scenes show only their own toasts, never Day 1's
   const p = game.player;
-  // Every staged shot shows the full survival kit: gathered goods, a built
-  // campfire + shelter, a torch, and wolves as the threat.
-  p.inv.wood = 14; p.inv.stone = 9; p.inv.berries = 6; p.torch = true;
-  game.world.fires.push({ x: p.x + 150, y: p.y - 40 });
-  game.world.shelters.push({ x: p.x - 190, y: p.y + 90 });
-  game.stats.built = 2; game.stats.gathered = 9;
   if (mode === 'title') {
     game.state = 'title';
     game.time = 0.18;
-    // Frame the survivor clear of the title text: bottom-right of the screen,
-    // campfire glowing just to their left.
-    game.world.fires[0].x = p.x - 260; game.world.fires[0].y = p.y - 40;
+    p.inv.wood = 6; p.inv.stone = 4; p.inv.berries = 3; p.inv.meals = 1; p.torch = true;
+    game.world.fires.push({ x: p.x + 170, y: p.y - 60 });
+    game.world.shelters.push({ x: p.x - 210, y: p.y + 110 });
+    game.world.workbenches.push({ x: p.x + 260, y: p.y + 140 });
+    game.world.spikes.push({ x: p.x - 60, y: p.y - 150 });
+    game.pack.wolves.push({
+      x: p.x + 380, y: p.y - 140, hp: 68, maxHp: 68, speed: 132, bite: 9,
+      alpha: false, biteTimer: 0, state: 'stalk', pause: 0, dir: -1, growl: 0,
+    });
     game.cam.x = Math.max(0, Math.min(CONFIG.worldW - CONFIG.viewW, p.x - 1020));
     game.cam.y = Math.max(0, Math.min(CONFIG.worldH - CONFIG.viewH, p.y - 560));
     game.frozenTime = true;
     game.sky = skyFor(game.time);
     return;
-  } else if (mode === 'day') {
-    game.time = 0.22;
-    // Put the player beside a tree mid-gather.
-    const tree = game.world.trees.find((t) => Math.hypot(t.x - p.x, t.y - p.y) < 420) || game.world.trees[0];
-    p.x = tree.x - 60; p.y = tree.y + 30;
-    game.world.fires[0].x = p.x + 210; game.world.fires[0].y = p.y - 60;
-    tryGather();
-    p.inv.wood += 3; // the chop visibly landed
-  } else if (mode === 'night') {
-    game.time = 0.72; // deep night
+  }
+  if (mode === 'dusk') {
+    // COVER: dusk camp under attack — everything at once, in orange light.
+    stageCamp(p, { day: 2 });
+    game.time = 0.52; // dusk: orange sky, firelight already matters
+    game.quests.index = 2; game.quests.done = ['gather', 'fire'];
+    p.health = 88; p.hunger = 71;
     p.x = game.world.fires[0].x - 70; p.y = game.world.fires[0].y + 30;
-    p.health = 82; p.hunger = 64;
-    // Wolves closing in just outside the firelight.
-    const angles = [-0.5, 0.9, 2.4];
-    angles.forEach((a, i) => {
-      game.pack.wolves.push({
-        x: p.x + Math.cos(a) * 250, y: p.y + Math.sin(a) * 250,
-        hp: CONFIG.wolfHealth, speed: CONFIG.wolfSpeed, biteTimer: 0,
-        state: 'stalk', pause: 0, dir: a > Math.PI / 2 || a < -Math.PI / 2 ? -1 : 1, growl: 0.6,
+    p.swingT = 0.28; p.swingAngle = -0.5; // mid-swing at the nearest wolf
+    stageWolf(p.x + 250, p.y - 190);
+    stageWolf(p.x - 260, p.y + 150);
+    stageWolf(p.x + 180, p.y + 230);
+    stageWolf(p.x - 300, p.y - 200, true); // the alpha, red-eyed, at the edge
+    addFloater(game.world, p.x, p.y - 44, '+6 WOOD', '#ffd27a');
+    game.buildOpen = true; // the 8-row build & craft menu, open
+    game.buildChoice = 'spikes';
+    toast('★ Quest complete: Build a campfire (+10 health)');
+    toast('DUSK — the wolves are coming. Stay by the fire!');
+  } else if (mode === 'day') {
+    // DAY in a rain squall: gathering with the axe by the pond, berries regrowing.
+    stageCamp(p, { day: 2 });
+    game.time = 0.22;
+    game.quests.index = 3; game.quests.done = ['gather', 'fire', 'defend'];
+    game.weather.raining = true;
+    game.weather.rainTimer = 30; // the squall holds for the camera
+    for (let i = 0; i < 90; i++) {
+      game.weather.drops.push({
+        x: Math.random() * CONFIG.viewW, y: Math.random() * CONFIG.viewH,
+        speed: 520 + Math.random() * 220, slant: -90 - Math.random() * 40,
       });
-    });
+    }
+    // Put the player beside a tree by the pond, mid-chop with the axe.
+    const pond = game.world.pond;
+    const tree = game.world.trees.reduce((best, t) => {
+      const d = Math.hypot(t.x - pond.x, t.y - pond.y);
+      return !best || d < best.d ? { t, d } : best;
+    }, null).t;
+    p.x = tree.x - 70; p.y = tree.y + 40;
+    tree.shakeT = 0.35;
+    game.world.fires[0].x = p.x + 260; game.world.fires[0].y = p.y - 90;
+    game.world.workbenches[0].x = p.x + 300; game.world.workbenches[0].y = p.y + 120;
+    addFloater(game.world, tree.x, tree.y - 40, '+6 WOOD', '#ffd27a');
+    spawnParticles(game.world, tree.x, tree.y - 10, '#7ec850', 8);
+    toast('🌧 Rain squall — berries regrow, fires burn low!');
+  } else if (mode === 'night') {
+    // NIGHT defence: the alpha and the pack at the firelight's edge, a wolf
+    // caught on a spike trap, the survivor swinging the spear.
+    stageCamp(p, { day: 2 });
+    game.time = 0.72; // deep night
+    game.quests.index = 4; game.quests.done = ['gather', 'fire', 'defend', 'workbench'];
+    p.health = 68; p.hunger = 52;
+    p.x = game.world.fires[0].x - 70; p.y = game.world.fires[0].y + 30;
+    p.swingT = 0.28; p.swingAngle = 0.9;
+    // One wolf standing on a spike trap, already hurt (its HP bar shows).
+    const spike = game.world.spikes[0];
+    stageWolf(spike.x, spike.y, false, 48);
+    stageWolf(p.x + 280, p.y - 160);
+    stageWolf(p.x - 270, p.y + 180);
+    stageWolf(p.x + 120, p.y - 220, true);
+    addFloater(game.world, spike.x, spike.y - 40, '-20 HP', '#ff6a5a');
     toast('Night falls — wolves are coming. Stay by the fire!');
+  } else if (mode === 'won') {
+    // THE ESCAPE: morning after the signal fire, rescue on its way.
+    stageCamp(p, { day: 4 });
+    game.time = 0.3;
+    game.world.signals[0].lit = true;
+    game.world.signals[0].x = p.x + 200; game.world.signals[0].y = p.y - 80;
+    p.x = game.world.signals[0].x - 90; p.y = game.world.signals[0].y + 60;
+    game.quests.index = 5; game.quests.done = ['gather', 'fire', 'defend', 'workbench', 'escape'];
+    game.stats.wolvesDriven = 6;
+    game.state = 'won';
   } else if (mode === 'over') {
+    stageCamp(p, { day: 3 });
     game.time = 0.9;
     p.health = 0;
     game.day = 3;
@@ -457,6 +659,52 @@ function runSelfTest() {
     ok('shelter builds', game.world.shelters.length === 1);
     game.buildChoice = 'torch'; tryBuildAt(game.player.x, game.player.y);
     ok('torch crafts', game.player.torch === true);
+    // Workbench unlocks the axe and the spear (no bench, no craft).
+    game.buildChoice = 'axe'; tryBuildAt(game.player.x, game.player.y);
+    ok('axe needs a workbench first', game.player.axe === false);
+    game.player.inv.wood = 30; game.player.inv.stone = 10;
+    game.buildChoice = 'workbench'; tryBuildAt(game.player.x + 90, game.player.y);
+    ok('workbench builds', game.world.workbenches.length === 1);
+    game.buildChoice = 'axe'; tryBuildAt(game.player.x, game.player.y);
+    ok('stone axe crafts at the workbench', game.player.axe === true);
+    game.buildChoice = 'spear'; tryBuildAt(game.player.x, game.player.y);
+    ok('spear crafts at the workbench', game.player.spear === true);
+    // An axe doubles the wood from a chop.
+    const tree2 = game.world.trees.find((t) => t.hp > 0 && nearestResource(game.world, t.x - 50, t.y, CONFIG.gatherRange)?.kind === 'tree');
+    game.player.x = tree2.x - 50; game.player.y = tree2.y;
+    const woodAxe0 = game.player.inv.wood;
+    game.gatherCooldown = 0; tryGather();
+    ok('axe gathers double wood', game.player.inv.wood - woodAxe0 === CONFIG.gatherWoodPerTreeAxe);
+    // Cooking: 2 berries become a meal at the campfire; a meal heals too.
+    game.player.x = game.world.fires[0].x + 40; game.player.y = game.world.fires[0].y;
+    game.player.inv.berries = 4; game.player.health = 60; game.player.hunger = 40;
+    cookMeal();
+    ok('cooking makes a meal at the fire', game.player.inv.meals === 1);
+    eatBerry();
+    ok('eating a meal restores hunger and health', game.player.hunger > 40 && game.player.health > 60);
+    // Spike trap: a wolf that steps on it is hurt. Step away from the campfire
+    // first, so the wolf stalks in the open instead of circling the firelight.
+    game.player.x = game.world.fires[0].x + 600; game.player.y = game.world.fires[0].y + 200;
+    game.buildChoice = 'spikes'; tryBuildAt(game.player.x + 80, game.player.y);
+    ok('spike trap builds', game.world.spikes.length === 1);
+    game.pack.wolves.push({ x: game.world.spikes[0].x + 10, y: game.world.spikes[0].y, hp: 68, maxHp: 68, speed: 132, bite: 9, alpha: false, biteTimer: 0, state: 'stalk', pause: 0, dir: 1, growl: 0 });
+    updateWolves(game.pack, 0.1, game.player, game.world, true, 2, () => {}, () => {});
+    ok('spike trap hurts the wolf', game.pack.wolves.length === 0 || game.pack.wolves[0].hp < 68);
+    // Rain: from day 2 a squall waters the bushes.
+    game.day = 2;
+    game.weather.nextSquallIn = 0;
+    const rainEvent = updateWeather(game.weather, 0.1, 2, game.world);
+    ok('rain squall starts on day 2', rainEvent === 'rain-start' && game.weather.raining === true);
+    // Quests: the chain advances as the game state satisfies each step.
+    const done = updateQuests(game.quests, game);
+    ok('quest chain advances', done.length > 0 && game.quests.index > 0);
+    // Signal fire: only from day 3, and lighting it wins the game.
+    game.day = 3;
+    game.player.inv.wood = 30; game.player.inv.stone = 10;
+    game.buildChoice = 'signal'; tryBuildAt(game.player.x + 100, game.player.y);
+    ok('signal fire builds on day 3', game.world.signals.length === 1 && game.world.signals[0].lit === true);
+    update(3);
+    ok('lighting the signal fire wins the game', game.state === 'won');
     // Day -> night.
     game.time = CONFIG.nightStart - 0.01;
     update(1.5);
@@ -475,7 +723,14 @@ function runSelfTest() {
     game.swingCooldown = 0;
     swing();
     ok('torch swing hits a wolf', game.pack.wolves.length < wolves0 || game.pack.wolves.some((w) => w.hp < 68));
-    // Game over.
+    ok('hits leave damage numbers', game.fx.numbers.length > 0);
+    ok('a struck wolf flashes white', game.pack.wolves.some((w) => (w.flashT || 0) > 0) || game.pack.wolves.length < wolves0);
+    // Minimap: the whole isle, camp and wolves, drawn without error.
+    drawMinimap(ctx, game);
+    ok('minimap draws', true);
+    // Game over. (Drain any pending quest-completion heals first, or they
+    // would top the health back up mid-starvation.)
+    updateQuests(game.quests, game);
     game.player.health = 1;
     game.player.hunger = 0;
     update(2);
@@ -501,11 +756,16 @@ if (shotMode) {
   // Fresh title screen over a live daytime island.
   game.world = createWorld();
   game.pack = createWolfPack();
+  game.weather = createWeather();
+  game.quests = createQuestLog();
+  game.fx = createEffects();
   game.player = newPlayer(CONFIG.worldW / 2, CONFIG.worldH / 2 + 40);
   game.world.fires.push({ x: game.player.x + 170, y: game.player.y - 60 });
   game.world.shelters.push({ x: game.player.x - 210, y: game.player.y + 110 });
-  game.player.inv.wood = 6; game.player.inv.stone = 4; game.player.inv.berries = 3; game.player.torch = true;
-  game.pack.wolves.push({ x: game.player.x + 380, y: game.player.y - 140, hp: 68, speed: 132, biteTimer: 0, state: 'stalk', pause: 0, dir: -1, growl: 0 });
+  game.world.workbenches.push({ x: game.player.x + 260, y: game.player.y + 140 });
+  game.world.spikes.push({ x: game.player.x - 60, y: game.player.y - 150 });
+  game.player.inv.wood = 6; game.player.inv.stone = 4; game.player.inv.berries = 3; game.player.inv.meals = 1; game.player.torch = true;
+  game.pack.wolves.push({ x: game.player.x + 380, y: game.player.y - 140, hp: 68, maxHp: 68, speed: 132, bite: 9, alpha: false, biteTimer: 0, state: 'stalk', pause: 0, dir: -1, growl: 0, flashT: 0 });
   game.cam.x = Math.max(0, Math.min(CONFIG.worldW - CONFIG.viewW, game.player.x - CONFIG.viewW / 2));
   game.cam.y = Math.max(0, Math.min(CONFIG.worldH - CONFIG.viewH, game.player.y - CONFIG.viewH / 2));
 }
@@ -514,7 +774,9 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  if (game.state === 'playing') update(dt);
+  // Staged screenshots freeze the simulation: quests, toasts, floaters and the
+  // torch swing all hold exactly as the scene was composed.
+  if (game.state === 'playing' && !game.frozenTime) update(dt);
   else if (game.state === 'title') { game.tick += dt; game.sky = skyFor(game.time); }
   render();
   input.endFrame();

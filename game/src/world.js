@@ -33,10 +33,14 @@ function randomLandPoint(rng) {
 
 export function createWorld(seed = 20261130) {
   const rng = makeRng(seed);
-  const world = { trees: [], rocks: [], bushes: [], fires: [], shelters: [], particles: [], floaters: [] };
+  const world = {
+    trees: [], rocks: [], bushes: [], fires: [], shelters: [],
+    workbenches: [], spikes: [], signals: [],
+    particles: [], floaters: [], flowers: [], palms: [], pond: null,
+  };
   for (let i = 0; i < 46; i++) {
     const p = randomLandPoint(rng);
-    world.trees.push({ x: p.x, y: p.y, hp: 3, size: 0.85 + rng() * 0.5, sway: rng() * Math.PI * 2 });
+    world.trees.push({ x: p.x, y: p.y, hp: 3, size: 0.85 + rng() * 0.5, sway: rng() * Math.PI * 2, shakeT: 0 });
   }
   for (let i = 0; i < 26; i++) {
     const p = randomLandPoint(rng);
@@ -45,6 +49,28 @@ export function createWorld(seed = 20261130) {
   for (let i = 0; i < 22; i++) {
     const p = randomLandPoint(rng);
     world.bushes.push({ x: p.x, y: p.y, hp: 3, size: 0.9 + rng() * 0.4, berries: 3 });
+  }
+  // A rich clearing around the spawn point, so the first 30 seconds are dense:
+  // trees, rocks and bushes all within a short walk, not a long empty hike.
+  const cx = CONFIG.worldW / 2, cy = CONFIG.worldH / 2;
+  const cluster = [
+    ['tree', -180, -120], ['tree', -120, 140], ['tree', 200, -160], ['tree', 260, 120],
+    ['rock', -260, 60], ['rock', 180, 190], ['bush', -60, -190], ['bush', 120, -220], ['bush', -240, -40],
+  ];
+  for (const [kind, dx, dy] of cluster) {
+    if (kind === 'tree') world.trees.push({ x: cx + dx, y: cy + dy, hp: 3, size: 1.0 + rng() * 0.3, sway: rng() * Math.PI * 2, shakeT: 0 });
+    else if (kind === 'rock') world.rocks.push({ x: cx + dx, y: cy + dy, hp: 2, size: 1.0, rot: rng() * Math.PI });
+    else world.bushes.push({ x: cx + dx, y: cy + dy, hp: 3, size: 1.0, berries: 3 });
+  }
+  // Decoration: wildflowers, a freshwater pond, and palms on the beach ring.
+  for (let i = 0; i < 40; i++) {
+    const p = randomLandPoint(rng);
+    world.flowers.push({ x: p.x, y: p.y, color: ['#ff8ab0', '#ffd23d', '#c9a7ff', '#ffffff'][i % 4], phase: rng() * Math.PI * 2 });
+  }
+  world.pond = { x: cx + 520, y: cy - 320, rx: 130, ry: 80 };
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    world.palms.push({ x: cx + Math.cos(a) * 980, y: cy + Math.sin(a) * 640, lean: (rng() - 0.5) * 0.5, size: 0.9 + rng() * 0.4 });
   }
   return world;
 }
@@ -87,6 +113,7 @@ export function updateParticles(world, dt) {
   world.particles = world.particles.filter((p) => p.life > 0);
   for (const f of world.floaters) { f.y -= 34 * dt; f.life -= dt; }
   world.floaters = world.floaters.filter((f) => f.life > 0);
+  for (const t of world.trees) t.shakeT = Math.max(0, (t.shakeT || 0) - dt);
   // Campfire embers drift up.
   for (const fire of world.fires) {
     if (Math.random() < dt * 14) {
@@ -95,6 +122,18 @@ export function updateParticles(world, dt) {
         vx: (Math.random() - 0.5) * 14, vy: -46 - Math.random() * 30,
         life: 0.7 + Math.random() * 0.6, maxLife: 1.3,
         color: Math.random() < 0.5 ? '#ffb347' : '#ff7b2f', size: 2 + Math.random() * 2.5,
+      });
+    }
+  }
+  // A lit signal fire throws a tall column of embers skyward.
+  for (const s of world.signals) {
+    if (!s.lit) continue;
+    if (Math.random() < dt * 30) {
+      world.particles.push({
+        x: s.x + (Math.random() - 0.5) * 30, y: s.y - 30,
+        vx: (Math.random() - 0.5) * 20, vy: -120 - Math.random() * 80,
+        life: 1 + Math.random() * 0.8, maxLife: 1.8,
+        color: Math.random() < 0.5 ? '#ffd23d' : '#ff7b2f', size: 3 + Math.random() * 3,
       });
     }
   }
@@ -116,4 +155,26 @@ export function nearestShelter(world, x, y) {
     if (d < bestD) { bestD = d; best = s; }
   }
   return best;
+}
+
+/** Nearest workbench, for the axe/spear crafting rule. */
+export function nearestWorkbench(world, x, y) {
+  let best = null; let bestD = 200;
+  for (const w of world.workbenches) {
+    const d = Math.hypot(w.x - x, w.y - y);
+    if (d < bestD) { bestD = d; best = w; }
+  }
+  return best;
+}
+
+/** A spike trap a wolf just stepped on: hurt it and spring it (one use). */
+export function spikeTrapAt(world, x, y) {
+  for (let i = 0; i < world.spikes.length; i++) {
+    const s = world.spikes[i];
+    if (Math.hypot(s.x - x, s.y - y) < 34) {
+      world.spikes.splice(i, 1);
+      return s;
+    }
+  }
+  return null;
 }
