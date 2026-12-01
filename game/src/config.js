@@ -80,6 +80,16 @@ export const CONFIG = {
   goldenFishChance: 0.12, // one cast in eight or so hooks the pond's golden fish
   goldenFood: 80, // the golden fish: the richest meal on the isle
   goldenHeal: 30, // and the strongest heal — a catch worth framing
+  crabCount: 5, // red crabs scuttling the sand ring, replaced as they are caught
+  crabCatchRange: 72, // close enough to grab: press E and the crab is yours
+  crabFleeRadius: 105, // a crab sidesteps away from anything this close
+  crabFleeSpeed: 178, // a bursting crab is quick — but the survivor is quicker
+  crabRespawnSec: 10, // a new crab scuttles in a while after one is caught
+  crabFood: 55, // a grilled crab cake: between grilled fish (50) and pork (58)
+  crabHeal: 16, // and it heals between grilled fish (15) and roast pork (18)
+  bloodMoonChance: 0.35, // from day 3, some nights the moon rises red
+  bloodMoonWolfBonus: 2, // a blood moon's pack holds two extra wolves
+  crateChance: 0.6, // most dawns, the tide leaves a supply crate on the beach
   dogFeedRadius: 120, // stand this close to the stray dog and press F to feed it
   dogBarkRadius: 210, // a tamed dog barks any wolf this close into fleeing
   dogBarkScareSec: 1.4, // a barked-at wolf runs for this long

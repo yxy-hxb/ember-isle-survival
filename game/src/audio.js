@@ -60,6 +60,8 @@ export const sfx = {
   boarGrunt() { blip(130, 0.13, 'sawtooth', 0.11, 75); blip(95, 0.1, 'square', 0.07, 60); },
   boarCharge() { blip(85, 0.32, 'sawtooth', 0.14, 48); blip(64, 0.4, 'square', 0.09, 40); },
   bark() { blip(320, 0.07, 'square', 0.13, 210); setTimeout(() => blip(300, 0.07, 'square', 0.12, 200), 110); },
+  snap() { blip(1500, 0.03, 'square', 0.07, 900); setTimeout(() => blip(1200, 0.04, 'square', 0.06, 800), 45); },
+  crate() { blip(170, 0.16, 'triangle', 0.12, 85); setTimeout(() => blip(523, 0.1, 'sine', 0.09, 784), 95); },
   yip() { blip(740, 0.07, 'triangle', 0.12, 990); setTimeout(() => blip(880, 0.09, 'triangle', 0.11, 1180), 80); },
   golden() { blip(880, 0.1, 'sine', 0.1, 880); blip(1174, 0.12, 'sine', 0.1, 1174); blip(1568, 0.2, 'sine', 0.11, 2093); },
   quest() { blip(523, 0.1, 'sine', 0.1, 523); blip(659, 0.1, 'sine', 0.1, 659); blip(784, 0.18, 'sine', 0.11, 1046); },

@@ -138,9 +138,10 @@ export function useHerb(player) {
 
 // ---------- wolf pelts and the fur cloak ----------
 
-/** A wolf that goes down leaves its pelt behind: always for an alpha, usually. */
-export function dropPelt(world, wolf) {
-  if (!wolf.alpha && Math.random() >= CONFIG.peltDropChance) return null;
+/** A wolf that goes down leaves its pelt behind: always for an alpha, usually.
+ *  `force` is the blood moon's promise: on a red-moon night, every pelt is rich. */
+export function dropPelt(world, wolf, force = false) {
+  if (!force && !wolf.alpha && Math.random() >= CONFIG.peltDropChance) return null;
   const pelt = { x: wolf.x, y: wolf.y, bob: Math.random() * Math.PI * 2 };
   world.pelts.push(pelt);
   return pelt;
