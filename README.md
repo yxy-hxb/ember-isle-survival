@@ -6,10 +6,13 @@
 
 Shipwrecked on a small island, with nothing but the clothes on your back. Gather
 wood, stone and berries by day, fish the pond with a rod, pick medicinal herbs,
-hunt the deer herd and the charging wild boars with a spear, build a campfire
-before dark — its light is the only thing the wolves fear — craft an axe and a
-spear at a workbench, cook meals at the fire, wear a fur cloak sewn from wolf
-pelts, and light the signal fire on Day 3 to escape. A complete survival game
+plant the seeds the bushes drop and grow a garden by your camp, hunt the deer
+herd and the charging wild boars with a spear, befriend the stray dog with a
+gift of meat — it follows you, barks the wolves off and digs up buried finds —
+build a campfire before dark — its light is the only thing the wolves fear —
+craft an axe and a spear at a workbench, cook meals at the fire, wear a fur
+cloak sewn from wolf pelts, watch the isle turn to autumn on Day 4, and light
+the signal fire on Day 3 to escape. A complete survival game
 in vanilla JS canvas 2D, all art drawn in code, no network requests, no build step.
 
 ## How to play
@@ -27,6 +30,8 @@ http://localhost:8083) and click or press Enter to start.
 | C | Cook at a campfire: grill a fish, roast venison or pork, or 2 berries into a meal |
 | Q | Eat the best food you carry (golden fish, roast venison, roast pork, grilled fish, meal, berry) |
 | H | Chew a medicinal herb raw (+18 health, no fire needed) |
+| F | Feed the stray dog raw meat or pork — befriend it, and it guards you |
+| G | Plant a berry seed — grow a berry bush of your own where you camp |
 | P / Esc | Pause |
 
 ## The survival loop
@@ -68,16 +73,33 @@ http://localhost:8083) and click or press Enter to start.
   regrows and every herb plant grows back, so rain is a risk and a gift at once.
   From Day 3 some squalls turn into **thunderstorms**: heavier rain, and
   lightning that splits the sky and lights the whole isle for an instant.
+- **The dog**: you are not the only castaway. A stray dog wanders the
+  clearings, hungry and wary — it drifts back from a stranger, but a gift of
+  raw meat or pork (hunt first, stand close, press F) wins it for good. From
+  then on it trots at your heel in a red bandana, **barks any wolf that closes
+  on the camp into fleeing**, digs up small buried finds (a stone, a stick, a
+  lost berry) every so often, and beds down beside your fire at night. The dog
+  cannot be hurt and nothing hunts it — it is the one friend the isle gives you.
+- **The garden**: berry bushes now and then drop a **seed** when you gather.
+  Plant it with G on grass away from the pond, and in under a minute a sprout
+  stands up as a berry bush of your own — a garden growing beside your camp,
+  drawn in stages from two leaves to the first red berries.
+- **Autumn**: on Day 4 the isle turns. Every tree crown burns amber and rust,
+  the grass goes to straw-gold, and the gold trees shed falling leaves that
+  drift and sway to the ground. The longer you survive, the more the isle
+  itself changes around you.
 - **Scoring**: every run is scored — days survived, wolves driven off, deer
-  and boars hunted, golden fish caught, things built and cooked, quests
-  finished — and the end screens award a rank from DRIFTWOOD to ISLE LEGEND.
+  and boars hunted, a dog befriended, seeds planted, golden fish caught, things
+  built and cooked, quests finished — and the end screens award a rank from
+  DRIFTWOOD to ISLE LEGEND.
 - **Dawn**: survive the night and the day counter ticks up. Rest near a shelter
   to slowly heal. Starving drains health, so keep eating berries.
-- **Quests**: an eleven-step chain (gather → campfire → drive off a wolf →
+- **Quests**: a twelve-step chain (gather → campfire → drive off a wolf →
   workbench + axe → spear → hunt a deer → cook a meal → hunt a boar → cook a
-  meat feast → fur cloak → signal fire) turns gathering into a plan, and each
-  step shows its live progress and steadies you (+10 health). A gold arrow
-  over the current target teaches the first minute by itself.
+  meat feast → befriend the stray dog → fur cloak → signal fire) turns
+  gathering into a plan, and each step shows its live progress and steadies
+  you (+10 health). A gold arrow over the current target — tree, deer, boar,
+  or the stray dog itself — teaches the first minute by itself.
 - **Escape**: build the signal fire on Day 3 or later and light it — rescue is
   coming, and the game is won.
 
@@ -107,15 +129,18 @@ http://localhost:8083) and click or press Enter to start.
 ## Screenshots
 
 Four real renders of the game (1280×720), in `screenshots/`: the dusk camp
-under attack with the build & craft menu open, a deer bolting past and a boar
-at the camp's edge with its head down, winding up a charge (the cover), a
-rainy day fishing at the pond with the deer herd grazing the bank and a boar
-rooting at the treeline, night defence against the alpha and the pack under
-fireflies, and the rescue ending with its score and rank. The
+under attack with the build & craft menu open, a deer bolting past, a boar
+at the camp's edge with its head down winding up a charge, your tamed dog on
+guard at your heel and your own sprouts growing by the camp (the cover), a
+rainy day fishing at the pond with the dog trotting along, the deer herd
+grazing the bank and a boar rooting at the treeline, night defence against
+the alpha and the pack with the dog asleep by the fire under fireflies, and
+the rescue ending — the isle in autumn gold on Day 4 — with its score and
+rank. The
 `?shot=dusk|day|night|won` debug hook stages each scene from live gameplay
 state for the camera (`?shot=title|over` stage the title and game-over
 screens the same way). Open `?autotest=1` in a browser for the scripted
-playtest — it prints 64 PASS lines into `#test-result`.
+playtest — it prints 73 PASS lines into `#test-result`.
 
 ## Structure
 
@@ -129,15 +154,20 @@ playtest — it prints 64 PASS lines into `#test-result`.
 - `game/src/minimap.js` — the live minimap: island, pond, camp, you, wolves.
 - `game/src/effects.js` — hit feedback: screen shake, hurt flash, damage numbers.
 - `game/src/config.js` — every tuning number in one place.
-- `game/src/world.js` — island generation, resources, particles, firelight.
 - `game/src/wolves.js` — wolf spawning, stalking, firelight fear, torch hits.
 - `game/src/crafting.js` — recipes: workbench tools, rod and cloak, cooking, spike traps.
-- `game/src/quests.js` — the eleven-step quest chain, live progress, the escape goal.
+- `game/src/quests.js` — the twelve-step quest chain, live progress, the escape goal.
 - `game/src/wildlife.js` — the deer herd (grazing, bolting, bedding down,
   hunting, dropped venison) and the wild boars (rooting, the wind-up, the
   charge, dropped pork), and how each is drawn.
 - `game/src/forage.js` — fishing (and the golden fish), medicinal herbs,
-  wolf pelts and the fur cloak, plus ambient life: fireflies at night, birds by day.
+  berry seeds and the garden you plant yourself, wolf pelts and the fur
+  cloak, plus ambient life: fireflies at night, birds by day.
+- `game/src/companion.js` — the stray dog: feeding it meat to befriend it,
+  following, barking wolves off the camp, digging up finds, sleeping by
+  the fire — and how it is drawn.
+- `game/src/world.js` — island generation, resources, particles, firelight,
+  and the seasons: the day count that turns the isle to autumn.
 - `game/src/weather.js` — rain squalls and thunderstorms: dimmed fires,
   regrowing berries, lightning flashes.
 - `game/src/input.js` — keyboard and mouse.

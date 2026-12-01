@@ -35,8 +35,9 @@ export function createWorld(seed = 20261130) {
   const rng = makeRng(seed);
   const world = {
     trees: [], rocks: [], bushes: [], herbs: [], pelts: [], meats: [], porks: [], fires: [], shelters: [],
-    workbenches: [], spikes: [], signals: [],
+    workbenches: [], spikes: [], signals: [], sprouts: [],
     particles: [], floaters: [], flowers: [], palms: [], pond: null,
+    season: 'green', // the isle's colours, turned by the day count (see seasonForDay)
   };
   for (let i = 0; i < 46; i++) {
     const p = randomLandPoint(rng);
@@ -81,6 +82,12 @@ export function createWorld(seed = 20261130) {
   return world;
 }
 
+/** Which season a day count means: green spring until the autumn day,
+ *  then the isle turns gold. One rule, read by the world and the renderer. */
+export function seasonForDay(day) {
+  return day >= CONFIG.autumnDay ? 'autumn' : 'green';
+}
+
 export function nearestResource(world, x, y, maxDist) {
   let best = null;
   let bestD = maxDist;
@@ -115,9 +122,30 @@ export function addFloater(world, x, y, text, color = '#ffe9a8') {
 
 export function updateParticles(world, dt) {
   for (const p of world.particles) {
+    if (p.leaf) {
+      // A falling leaf: it sinks, swaying side to side, nothing like an ember.
+      p.vy = Math.min(42, p.vy + 60 * dt);
+      p.x += (p.vx + Math.sin(p.life * 5 + p.maxLife * 10) * 26) * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+      continue;
+    }
     p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= 20 * dt; p.life -= dt;
   }
   world.particles = world.particles.filter((p) => p.life > 0);
+  // Autumn: the gold trees shed — a leaf lets go every second or so.
+  if (world.season === 'autumn' && Math.random() < dt * 1.4) {
+    const t = world.trees[Math.floor(Math.random() * world.trees.length)];
+    if (t && t.hp > 0) {
+      world.particles.push({
+        x: t.x + (Math.random() - 0.5) * 36, y: t.y - 30,
+        vx: (Math.random() - 0.5) * 16, vy: 6,
+        life: 2 + Math.random() * 0.8, maxLife: 2.8,
+        color: ['#e2a63b', '#c96a2e', '#d94f30'][Math.floor(Math.random() * 3)],
+        size: 2.6 + Math.random() * 2, leaf: true,
+      });
+    }
+  }
   for (const f of world.floaters) { f.y -= 34 * dt; f.life -= dt; }
   world.floaters = world.floaters.filter((f) => f.life > 0);
   for (const t of world.trees) t.shakeT = Math.max(0, (t.shakeT || 0) - dt);

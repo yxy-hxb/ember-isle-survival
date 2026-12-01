@@ -80,6 +80,12 @@ export const CONFIG = {
   goldenFishChance: 0.12, // one cast in eight or so hooks the pond's golden fish
   goldenFood: 80, // the golden fish: the richest meal on the isle
   goldenHeal: 30, // and the strongest heal — a catch worth framing
+  dogFeedRadius: 120, // stand this close to the stray dog and press F to feed it
+  dogBarkRadius: 210, // a tamed dog barks any wolf this close into fleeing
+  dogBarkScareSec: 1.4, // a barked-at wolf runs for this long
+  seedChance: 0.3, // a gathered bush now and then drops a plantable seed too
+  sproutGrowSec: 50, // a planted seed grows into a berry bush in under a minute
+  autumnDay: 4, // from this day the isle turns: gold trees, falling leaves
   stormChance: 0.35, // from day 3, some rain squalls turn into thunderstorms
   wolfSpeed: 132,
   alphaSpeed: 158,

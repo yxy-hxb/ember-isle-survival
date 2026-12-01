@@ -3,13 +3,14 @@
 // rendering together; nothing here draws a pixel itself.
 import { CONFIG, canAfford, payCost } from './config.js';
 import { sfx, unlockAudio } from './audio.js';
-import { createWorld, nearestResource, spawnParticles, addFloater, updateParticles, nearestShelter, nearestWorkbench, insideFireLight } from './world.js';
+import { createWorld, nearestResource, spawnParticles, addFloater, updateParticles, nearestShelter, nearestWorkbench, insideFireLight, seasonForDay } from './world.js';
 import { createWolfPack, updateWolves, swingTorch, spawnAlphaWolf } from './wolves.js';
 import { RECIPES, craftableReason, craftRecipe, cookMealAtFire, eatBestFood } from './crafting.js';
 import { QUEST_CHAIN, createQuestLog, currentQuest, updateQuests } from './quests.js';
 import { createWeather, updateWeather, strikeLightning } from './weather.js';
-import { createAmbient, updateAmbient, drawFireflies, drawBirds, nearPond, tryFish, useHerb, dropPelt, collectPelts, biteAfterCloak } from './forage.js';
+import { createAmbient, updateAmbient, drawFireflies, drawBirds, nearPond, tryFish, useHerb, dropPelt, collectPelts, biteAfterCloak, plantSeed, updateGarden, drawSprouts } from './forage.js';
 import { createWildlife, updateWildlife, swingAtDeer, settleDeer, collectMeats, swingAtBoars, settleBoars, collectPorks, drawDeer, drawMeats, drawBoars, drawPorks } from './wildlife.js';
+import { createDog, updateDog, tryFeedDog, drawDog } from './companion.js';
 import { createEffects, shakeScreen, flashHurt, addDamageNumber, updateEffects, shakeOffset, drawHurtFlash, drawDamageNumbers } from './effects.js';
 import { drawMinimap } from './minimap.js';
 import { createInput } from './input.js';
@@ -42,6 +43,7 @@ export const game = {
   world: null,
   pack: null,
   wildlife: null, // the deer herd: prey for the spear, meat for the fire
+  dog: null, // the stray: a friend to win with meat, then a guard for the camp
   weather: null,
   quests: null,
   ambient: null, // fireflies at night, birds by day
@@ -51,7 +53,7 @@ export const game = {
   buildOpen: false,
   buildChoice: null,
   toasts: [],
-  stats: { gathered: 0, gatheredWood: 0, built: 0, wolvesDriven: 0, eaten: 0, cooked: 0, fished: 0, herbsUsed: 0, hunted: 0, boarhunted: 0, feasts: 0, golden: 0 },
+  stats: { gathered: 0, gatheredWood: 0, built: 0, wolvesDriven: 0, eaten: 0, cooked: 0, fished: 0, herbsUsed: 0, hunted: 0, boarhunted: 0, feasts: 0, golden: 0, dogTamed: 0, seedsPlanted: 0 },
   tick: 0,
   swingCooldown: 0,
   gatherCooldown: 0,
@@ -66,7 +68,7 @@ try { game.bestDays = Number(localStorage.getItem('ember-isle-best') || 0) || 0;
 function newPlayer(x, y) {
   return {
     x, y, health: CONFIG.healthMax, hunger: 80,
-    inv: { wood: 0, stone: 0, berries: 2, meals: 0, fish: 0, herbs: 0, pelts: 0, grilled: 0, meat: 0, roast: 0, pork: 0, porkchop: 0, golden: 0 },
+    inv: { wood: 0, stone: 0, berries: 2, meals: 0, fish: 0, herbs: 0, pelts: 0, grilled: 0, meat: 0, roast: 0, pork: 0, porkchop: 0, golden: 0, seeds: 0 },
     torch: false, axe: false, spear: false, rod: false, cloak: false,
     moving: false, faceX: 1, faceY: 0,
     swingT: 0, swingAngle: 0, hurtT: 0,
@@ -77,6 +79,7 @@ function startGame() {
   game.world = createWorld();
   game.pack = createWolfPack();
   game.wildlife = createWildlife();
+  game.dog = createDog();
   game.weather = createWeather();
   game.quests = createQuestLog();
   game.ambient = createAmbient();
@@ -87,7 +90,7 @@ function startGame() {
   game.buildOpen = false;
   game.buildChoice = null;
   game.toasts = [];
-  game.stats = { gathered: 0, gatheredWood: 0, built: 0, wolvesDriven: 0, eaten: 0, cooked: 0, fished: 0, herbsUsed: 0, hunted: 0, boarhunted: 0, feasts: 0, golden: 0 };
+  game.stats = { gathered: 0, gatheredWood: 0, built: 0, wolvesDriven: 0, eaten: 0, cooked: 0, fished: 0, herbsUsed: 0, hunted: 0, boarhunted: 0, feasts: 0, golden: 0, dogTamed: 0, seedsPlanted: 0 };
   game.frozenTime = false;
   game.fishCooldown = 0;
   game.winTimer = 0;
@@ -179,6 +182,13 @@ function tryGather() {
     addFloater(game.world, node.x, node.y - 24, `+${got} BERRIES`, '#ff8a9a');
     spawnParticles(game.world, node.x, node.y - 8, '#ff5a6e', 8);
     sfx.gather();
+    // Now and then a bush drops a seed as well: plant it (G) and grow
+    // a berry bush of your own, right where you camp.
+    if (Math.random() < CONFIG.seedChance) {
+      p.inv.seeds = (p.inv.seeds || 0) + 1;
+      addFloater(game.world, node.x, node.y - 44, '+1 SEED', '#b8f28a');
+      if (p.inv.seeds === 1) toast('You found a BERRY SEED — press G to plant it by your camp!');
+    }
   }
   game.stats.gathered += 1;
   if (node.hp <= 0) {
@@ -277,6 +287,32 @@ function cookMeal() {
   // A roasted meat dish — venison or pork — is a feast, not just a meal.
   if (msg.startsWith('Roast venison') || msg.startsWith('Roast pork')) game.stats.feasts += 1;
   toast(msg);
+}
+
+/** Feed the stray dog (F): raw meat or pork, up close, wins a friend. */
+function feedDogKey() {
+  const result = tryFeedDog(game);
+  if (result === 'tamed') {
+    toast('♥ The stray dog is yours now — it guards the camp and barks the wolves off!');
+    sfx.yip();
+  } else if (result === 'no-food') {
+    toast('The stray sniffs hopefully — it wants raw MEAT or PORK. Hunt a deer or a boar first.');
+  } else if (result === 'too-far') {
+    toast('A stray dog wanders the isle — get close to it, then press F with meat in hand.');
+  }
+}
+
+/** Plant a berry seed (G): a garden of your own, beside your camp. */
+function plantSeedKey() {
+  const result = plantSeed(game);
+  if (result === 'planted') {
+    toast('Seed planted — a berry bush of your own grows here in under a minute.');
+    sfx.build();
+  } else if (result === 'no-seed') {
+    toast('No seeds — berry bushes drop one now and then when you gather (E).');
+  } else {
+    toast('Seeds will not grow there — plant on grass, away from the pond.');
+  }
 }
 
 function swing() {
@@ -388,6 +424,8 @@ function updateInteraction(dt) {
   if (input.consumePressed('KeyQ')) eatBerry();
   if (input.consumePressed('KeyH')) useHerbKey();
   if (input.consumePressed('KeyC')) cookMeal();
+  if (input.consumePressed('KeyF')) feedDogKey();
+  if (input.consumePressed('KeyG')) plantSeedKey();
   if (input.consumePressed('Space')) swing();
   if (input.consumePressed('KeyB')) {
     game.buildOpen = !game.buildOpen;
@@ -411,12 +449,15 @@ function updateDayClock(dt) {
     game.time -= 1;
     game.day += 1;
     toast(`Day ${game.day} — you survived the night!`);
+    if (game.day === CONFIG.autumnDay) toast('🍂 Autumn comes to Ember Isle — the trees turn gold and the leaves fall.');
     sfx.dawn();
   }
   if (prevTime < CONFIG.nightStart && game.time >= CONFIG.nightStart) {
     toast('Night falls — wolves are coming. Stay by the fire!');
   }
   game.sky = skyFor(game.time);
+  // The isle's colours follow the day count: green, then gold.
+  game.world.season = seasonForDay(game.day);
 }
 
 /** Hunger drains, starving hurts, shelter heals. Returns true if the game ends. */
@@ -501,6 +542,11 @@ function update(dt) {
   // Fireflies drift, birds cross the sky.
   if (game.ambient) updateAmbient(game.ambient, dt, game.tick);
 
+  // The dog: a stray wanders, a friend follows, barks and digs.
+  if (game.dog) updateDog(game, dt, { onBark: () => sfx.bark() });
+  // The garden: planted seeds grow into berry bushes of your own.
+  updateGarden(game.world, dt);
+
   // Weather: rain squalls water the berries and dim the fires; from day 3 a
   // squall can turn into a thunderstorm, and lightning splits the sky.
   const weatherEvent = updateWeather(game.weather, dt, game.day, game.world);
@@ -539,11 +585,13 @@ function render() {
   const shake = shakeOffset(game.fx);
   if (shake.x !== 0 || shake.y !== 0) ctx.translate(shake.x, shake.y);
   const sky = drawWorld(ctx, game.world, game.cam, game.time, game.tick);
+  drawSprouts(ctx, game.world, game.cam, sky);
   drawMeats(ctx, game.world, game.cam, sky);
   drawPorks(ctx, game.world, game.cam, sky);
   drawWolves(ctx, game.pack, game.cam, sky, game.tick);
   drawDeer(ctx, game.wildlife, game.cam, sky, game.tick);
   drawBoars(ctx, game.wildlife, game.cam, sky, game.tick);
+  drawDog(ctx, game.dog, game.cam, sky, game.tick);
   drawPlayer(ctx, game.player, game.cam, sky, game.tick);
   if (game.ambient) drawFireflies(ctx, game.ambient, game.cam, sky, game.tick);
   drawNightOverlay(ctx, game.world, game.player, game.cam, sky, game.weather);
@@ -618,7 +666,7 @@ canvas.addEventListener('mousedown', () => {
 function stageCamp(p, opts = {}) {
   p.inv.wood = 18; p.inv.stone = 12; p.inv.berries = 8; p.inv.meals = 2;
   p.inv.fish = 2; p.inv.herbs = 1; p.inv.pelts = 1; p.inv.grilled = 1;
-  p.inv.meat = 1; p.inv.roast = 1; p.inv.pork = 1; p.inv.porkchop = 1; p.inv.golden = 1;
+  p.inv.meat = 1; p.inv.roast = 1; p.inv.pork = 1; p.inv.porkchop = 1; p.inv.golden = 1; p.inv.seeds = 2;
   p.torch = true; p.axe = true; p.spear = true; p.rod = true; p.cloak = true;
   game.world.fires.push({ x: p.x + 150, y: p.y - 40 });
   game.world.shelters.push({ x: p.x - 190, y: p.y + 90 });
@@ -688,6 +736,14 @@ function stageShot(mode) {
       const boar = game.wildlife.boars[0];
       boar.x = p.x - 320; boar.y = p.y + 60; boar.state = 'windup'; boar.windupT = 99; boar.dir = 1;
     }
+    // Your dog, tamed and bandana'd, standing guard at your heel.
+    if (game.dog) {
+      game.dog.tamed = true;
+      game.dog.x = p.x - 135; game.dog.y = p.y + 100; game.dog.state = 'follow'; game.dog.dir = 1;
+    }
+    // Your own garden by the camp: two sprouts, one nearly a bush.
+    game.world.sprouts.push({ x: p.x - 30, y: p.y + 185, age: CONFIG.sproutGrowSec * 0.45 });
+    game.world.sprouts.push({ x: p.x + 55, y: p.y + 218, age: CONFIG.sproutGrowSec * 0.9 });
     addFloater(game.world, p.x, p.y - 44, '+6 WOOD', '#ffd27a');
     // A pelt dropped by the last wolf, waiting to be picked up.
     game.world.pelts.push({ x: p.x + 120, y: p.y + 90, bob: 0 });
@@ -721,6 +777,11 @@ function stageShot(mode) {
     }
     spawnParticles(game.world, pond.x - 60, pond.y, '#7ec8f2', 12, 110);
     game.world.fires[0].x = p.x - 260; game.world.fires[0].y = p.y + 140;
+    // The dog trots along to the pond too — a fishing companion.
+    if (game.dog) {
+      game.dog.tamed = true;
+      game.dog.x = p.x - 75; game.dog.y = p.y + 90; game.dog.state = 'follow'; game.dog.dir = 1;
+    }
     game.world.workbenches[0].x = p.x - 300; game.world.workbenches[0].y = p.y - 120;
     // A boar roots at the woods' edge across the pond — hunt country too.
     if (game.wildlife.boars.length > 0) {
@@ -747,6 +808,11 @@ function stageShot(mode) {
     stageWolf(p.x - 270, p.y + 180);
     stageWolf(p.x + 120, p.y - 220, true);
     addFloater(game.world, spike.x, spike.y - 40, '-20 HP', '#ff6a5a');
+    // The dog beds down by the fire while you stand the night watch.
+    if (game.dog) {
+      game.dog.tamed = true;
+      game.dog.x = game.world.fires[0].x + 60; game.dog.y = game.world.fires[0].y + 58; game.dog.state = 'sleep'; game.dog.dir = -1;
+    }
     // Fireflies drift in close around the camp, so the night reads alive.
     for (let i = 0; i < 12; i++) {
       game.ambient.flies[i].x = p.x + (Math.random() - 0.5) * 700;
@@ -760,9 +826,14 @@ function stageShot(mode) {
     game.world.signals[0].lit = true;
     game.world.signals[0].x = p.x + 200; game.world.signals[0].y = p.y - 80;
     p.x = game.world.signals[0].x - 90; p.y = game.world.signals[0].y + 60;
-    game.quests.index = 11; game.quests.done = ['gather', 'fire', 'defend', 'workbench', 'spear', 'hunt', 'cook', 'boarhunt', 'feast', 'cloak', 'escape'];
+    game.quests.index = 12; game.quests.done = ['gather', 'fire', 'defend', 'workbench', 'spear', 'hunt', 'cook', 'boarhunt', 'feast', 'dog', 'cloak', 'escape'];
     game.stats.wolvesDriven = 6;
     game.state = 'won';
+    // The dog that shared the isle with you, waiting out the rescue too.
+    if (game.dog) {
+      game.dog.tamed = true;
+      game.dog.x = p.x - 60; game.dog.y = p.y + 55; game.dog.state = 'follow'; game.dog.dir = 1;
+    }
   } else if (mode === 'over') {
     stageCamp(p, { day: 3 });
     game.time = 0.9;
@@ -774,6 +845,7 @@ function stageShot(mode) {
   }
   game.frozenTime = true;
   game.sky = skyFor(game.time);
+  game.world.season = seasonForDay(game.day); // a day-4 scene wears autumn
   game.cam.x = Math.max(0, Math.min(CONFIG.worldW - CONFIG.viewW, p.x - CONFIG.viewW / 2));
   game.cam.y = Math.max(0, Math.min(CONFIG.worldH - CONFIG.viewH, p.y - CONFIG.viewH / 2));
 }
@@ -954,6 +1026,40 @@ function runSelfTest() {
     ok('two pelts collected', game.player.inv.pelts === 2);
     game.buildChoice = 'cloak'; tryBuildAt(game.player.x, game.player.y);
     ok('fur cloak crafts from two pelts', game.player.cloak === true);
+    // The dog: a stray waits on the isle, and meat given up close wins it.
+    ok('a stray dog waits on the isle', !!game.dog && game.dog.tamed === false);
+    game.player.inv.meat = 1;
+    game.dog.x = game.player.x + 30; game.dog.y = game.player.y;
+    ok('feeding the stray meat tames it', tryFeedDog(game) === 'tamed' && game.dog.tamed === true && game.stats.dogTamed === 1 && game.player.inv.meat === 0);
+    // A tamed dog trots to your heel from across the clearing.
+    game.dog.x = game.player.x - 300; game.dog.y = game.player.y - 200;
+    const dogD0 = Math.hypot(game.dog.x - game.player.x, game.dog.y - game.player.y);
+    for (let i = 0; i < 10; i++) updateDog(game, 0.2, {});
+    ok('the tamed dog follows to your heel', Math.hypot(game.dog.x - game.player.x, game.dog.y - game.player.y) < dogD0);
+    // And it barks a closing wolf into fleeing.
+    game.pack.wolves = [{ x: game.dog.x + 90, y: game.dog.y, hp: 68, maxHp: 68, speed: 132, bite: 9, alpha: false, biteTimer: 0, state: 'stalk', pause: 0, dir: -1, growl: 0, flashT: 0 }];
+    game.dog.barkT = 0;
+    updateDog(game, 0.1, {});
+    ok('the dog barks a wolf into fleeing', game.pack.wolves[0].state === 'flee');
+    game.pack.wolves = [];
+    // The garden: a seed planted at your feet grows into a berry bush.
+    game.player.inv.seeds = 1;
+    game.player.x = CONFIG.worldW / 2; game.player.y = CONFIG.worldH / 2 + 40;
+    game.player.faceX = 0; game.player.faceY = 1;
+    const bushes0 = game.world.bushes.length;
+    ok('planting a seed puts a sprout in the ground', plantSeed(game) === 'planted' && game.world.sprouts.length === 1 && game.player.inv.seeds === 0);
+    game.world.sprouts[0].age = CONFIG.sproutGrowSec - 1;
+    updateGarden(game.world, 2);
+    ok('a grown sprout becomes a berry bush', game.world.sprouts.length === 0 && game.world.bushes.length === bushes0 + 1);
+    // The seasons turn: day 4 wears autumn, and the isle draws in gold.
+    ok('day 4 turns the isle to autumn', seasonForDay(4) === 'autumn' && seasonForDay(3) === 'green');
+    game.world.season = 'autumn';
+    drawWorld(ctx, game.world, game.cam, game.time, game.tick);
+    ok('the autumn isle draws', true);
+    // The dog and the garden draw in the isle's shared creature language.
+    drawDog(ctx, game.dog, game.cam, game.sky, game.tick);
+    drawSprouts(ctx, game.world, game.cam, game.sky);
+    ok('dog and sprouts draw', true);
     // Rain: from day 2 a squall waters the bushes.
     game.day = 2;
     game.weather.nextSquallIn = 0;
@@ -970,7 +1076,7 @@ function runSelfTest() {
     // Quests: the chain advances as the game state satisfies each step.
     const done = updateQuests(game.quests, game);
     ok('quest chain advances', done.length > 0 && game.quests.index > 0);
-    ok('quest chain has eleven steps', QUEST_CHAIN.length === 11);
+    ok('quest chain has twelve steps', QUEST_CHAIN.length === 12);
     // Signal fire: only from day 3, and lighting it wins the game.
     game.day = 3;
     game.player.inv.wood = 30; game.player.inv.stone = 10;
@@ -1072,6 +1178,10 @@ if (shotMode) {
     game.wildlife.boars[0].x = game.player.x - 430; game.wildlife.boars[0].y = game.player.y + 190;
     game.wildlife.boars[0].state = 'graze';
   }
+  // And the stray dog watches from the clearing — the friend to be won.
+  game.dog = createDog();
+  game.dog.x = game.player.x + 300; game.dog.y = game.player.y - 200;
+  game.dog.state = 'graze';
   game.pack.wolves.push({ x: game.player.x + 380, y: game.player.y - 140, hp: 68, maxHp: 68, speed: 132, bite: 9, alpha: false, biteTimer: 0, state: 'stalk', pause: 0, dir: -1, growl: 0, flashT: 0 });
   game.cam.x = Math.max(0, Math.min(CONFIG.worldW - CONFIG.viewW, game.player.x - CONFIG.viewW / 2));
   game.cam.y = Math.max(0, Math.min(CONFIG.worldH - CONFIG.viewH, game.player.y - CONFIG.viewH / 2));
