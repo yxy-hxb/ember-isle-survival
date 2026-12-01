@@ -6,11 +6,11 @@
 
 Shipwrecked on a small island, with nothing but the clothes on your back. Gather
 wood, stone and berries by day, fish the pond with a rod, pick medicinal herbs,
-hunt the deer herd with a spear, build a campfire before dark — its light is
-the only thing the wolves fear — craft an axe and a spear at a workbench, cook
-meals at the fire, wear a fur cloak sewn from wolf pelts, and light the signal
-fire on Day 3 to escape. A complete survival game in vanilla JS canvas 2D, all
-art drawn in code, no network requests, no build step.
+hunt the deer herd and the charging wild boars with a spear, build a campfire
+before dark — its light is the only thing the wolves fear — craft an axe and a
+spear at a workbench, cook meals at the fire, wear a fur cloak sewn from wolf
+pelts, and light the signal fire on Day 3 to escape. A complete survival game
+in vanilla JS canvas 2D, all art drawn in code, no network requests, no build step.
 
 ## How to play
 
@@ -23,9 +23,9 @@ http://localhost:8083) and click or press Enter to start.
 | E or mouse click | Gather nearby wood / stone / berries / herbs — or fish at the pond with a rod |
 | B, then 1–9, 0 | Build & craft menu (campfire, shelter, torch, workbench, axe, spear, spikes, signal fire, fishing rod, fur cloak) |
 | Click the ground | Place the chosen building |
-| Space | Swing torch / spear (drives wolves off, hunts deer) |
-| C | Cook at a campfire: grill a fish, roast venison, or 2 berries into a meal |
-| Q | Eat the best food you carry (roast venison, grilled fish, meal, berry) |
+| Space | Swing torch / spear (drives wolves off, hunts deer and boars) |
+| C | Cook at a campfire: grill a fish, roast venison or pork, or 2 berries into a meal |
+| Q | Eat the best food you carry (golden fish, roast venison, roast pork, grilled fish, meal, berry) |
 | H | Chew a medicinal herb raw (+18 health, no fire needed) |
 | P / Esc | Pause |
 
@@ -37,12 +37,20 @@ http://localhost:8083) and click or press Enter to start.
 - **Hunting**: a herd of deer grazes the clearings — prey, not decoration.
   They bolt from you and from wolves alike, and bed down at night. Corner one
   and a spear thrust (or two torch hits) brings it down; its meat drops on the
-  grass, and roasted at the campfire it becomes the finest meal on the isle
-  (+65 hunger, +22 health). The herd is replaced as members are taken, so the
-  wild keeps feeding you — if you are quick enough to catch it.
-- **Fishing**: the pond is a resource, not decoration. Craft a fishing rod at the
-  workbench (B, then 9), stand at the water's edge and press E — a caught fish
-  grills at the campfire into a fine meal (+50 hunger, +15 health).
+  grass, and roasted at the campfire it becomes the finest cooked meal on the
+  isle (+65 hunger, +22 health). The herd is replaced as members are taken, so
+  the wild keeps feeding you — if you are quick enough to catch it.
+- **Boars**: wild boars root through the woods — prey with a temper. A boar
+  fears nothing: come too close, or strike it, and it lowers its head, paws
+  the ground, and charges in a straight line that outruns you and hits harder
+  than a wolf bite (the fur cloak does not soften it). Sidestep the rush,
+  spear it twice, and its pork drops on the grass — roasted at the campfire
+  it is nearly as fine as venison (+58 hunger, +18 health).
+- **Fishing**: the pond is a resource, not decoration. Craft a fishing rod at
+  the workbench (B, then 9), stand at the water's edge and press E — a caught
+  fish grills at the campfire into a fine meal (+50 hunger, +15 health). And
+  one cast in a while hooks the pond's **golden fish**: eat it raw from the
+  catch with Q for +80 hunger and +30 health, the richest meal on the isle.
 - **Herbs**: small green-cross plants grow scattered across the isle. Gather one
   with E and chew it raw with H for +18 health — medicine that needs no fire.
 - **Wolf pelts**: a wolf that goes down usually leaves its pelt behind (an alpha
@@ -54,22 +62,22 @@ http://localhost:8083) and click or press Enter to start.
   they catch you in the open. From Night 2 an **alpha wolf** leads the pack —
   bigger, faster, red-eyed, and it bites harder. A torch swing drives them off,
   and spike traps hurt any wolf that steps on them. Fireflies drift through the
-  dark, and birds cross the daytime sky — the isle is alive even when nothing
-  hunts you.
+  dark, shooting stars fall now and then, and birds cross the daytime sky —
+  the isle is alive even when nothing hunts you.
 - **Rain**: from Day 2, squalls roll in — fires burn lower, but every berry bush
   regrows and every herb plant grows back, so rain is a risk and a gift at once.
   From Day 3 some squalls turn into **thunderstorms**: heavier rain, and
   lightning that splits the sky and lights the whole isle for an instant.
 - **Scoring**: every run is scored — days survived, wolves driven off, deer
-  hunted, things built and cooked, quests finished — and the end screens award
-  a rank from DRIFTWOOD to ISLE LEGEND.
+  and boars hunted, golden fish caught, things built and cooked, quests
+  finished — and the end screens award a rank from DRIFTWOOD to ISLE LEGEND.
 - **Dawn**: survive the night and the day counter ticks up. Rest near a shelter
   to slowly heal. Starving drains health, so keep eating berries.
-- **Quests**: a nine-step chain (gather → campfire → drive off a wolf →
-  workbench + axe → spear → hunt a deer → cook a meal → fur cloak → signal
-  fire) turns gathering into a plan, and each step shows its live progress and
-  steadies you (+10 health). A gold arrow over the current target teaches the
-  first minute by itself.
+- **Quests**: an eleven-step chain (gather → campfire → drive off a wolf →
+  workbench + axe → spear → hunt a deer → cook a meal → hunt a boar → cook a
+  meat feast → fur cloak → signal fire) turns gathering into a plan, and each
+  step shows its live progress and steadies you (+10 health). A gold arrow
+  over the current target teaches the first minute by itself.
 - **Escape**: build the signal fire on Day 3 or later and light it — rescue is
   coming, and the game is won.
 
@@ -87,7 +95,11 @@ http://localhost:8083) and click or press Enter to start.
 - Grilled fish: 1 fish at a campfire (C) — +50 hunger and +15 health. Catch
   the fish first: a rod at the pond (E by the water).
 - Roast venison: 1 deer meat at a campfire (C) — +65 hunger and +22 health,
-  the finest food on the isle. Hunt the deer first: a spear, a cornered deer.
+  the finest cooked food on the isle. Hunt the deer first: a spear, a cornered deer.
+- Roast pork: 1 boar pork at a campfire (C) — +58 hunger and +18 health.
+  Hunt the boar first: dodge the charge, then two spear thrusts.
+- Golden fish: a rare catch at the pond, eaten raw with Q — +80 hunger and
+  +30 health, the richest meal on the isle. No cooking saves it or needs to.
 - Fishing rod: 3 wood + 2 stone (at the workbench) — fish the pond.
 - Fur cloak: 2 wolf pelts (at the workbench) — every wolf bite hurts a third less.
 - Signal fire: 10 wood + 6 stone, Day 3+ — light it to escape the isle.
@@ -95,13 +107,15 @@ http://localhost:8083) and click or press Enter to start.
 ## Screenshots
 
 Four real renders of the game (1280×720), in `screenshots/`: the dusk camp
-under attack with the build & craft menu open and a deer bolting past (the
-cover), a rainy day fishing at the pond with the deer herd grazing the bank,
-night defence against the alpha and the pack under fireflies, and the rescue
-ending with its score and rank. The `?shot=dusk|day|night|won` debug hook
-stages each scene from live gameplay state for the camera (`?shot=title|over`
-stage the title and game-over screens the same way). Open `?autotest=1` in a
-browser for the scripted playtest — it prints 52 PASS lines into `#test-result`.
+under attack with the build & craft menu open, a deer bolting past and a boar
+at the camp's edge with its head down, winding up a charge (the cover), a
+rainy day fishing at the pond with the deer herd grazing the bank and a boar
+rooting at the treeline, night defence against the alpha and the pack under
+fireflies, and the rescue ending with its score and rank. The
+`?shot=dusk|day|night|won` debug hook stages each scene from live gameplay
+state for the camera (`?shot=title|over` stage the title and game-over
+screens the same way). Open `?autotest=1` in a browser for the scripted
+playtest — it prints 64 PASS lines into `#test-result`.
 
 ## Structure
 
@@ -118,11 +132,12 @@ browser for the scripted playtest — it prints 52 PASS lines into `#test-result
 - `game/src/world.js` — island generation, resources, particles, firelight.
 - `game/src/wolves.js` — wolf spawning, stalking, firelight fear, torch hits.
 - `game/src/crafting.js` — recipes: workbench tools, rod and cloak, cooking, spike traps.
-- `game/src/quests.js` — the nine-step quest chain, live progress, the escape goal.
-- `game/src/wildlife.js` — the deer herd: grazing, bolting, bedding down,
-  hunting, dropped venison, and how a deer is drawn.
-- `game/src/forage.js` — fishing, medicinal herbs, wolf pelts and the fur cloak,
-  plus ambient life: fireflies at night, birds by day.
+- `game/src/quests.js` — the eleven-step quest chain, live progress, the escape goal.
+- `game/src/wildlife.js` — the deer herd (grazing, bolting, bedding down,
+  hunting, dropped venison) and the wild boars (rooting, the wind-up, the
+  charge, dropped pork), and how each is drawn.
+- `game/src/forage.js` — fishing (and the golden fish), medicinal herbs,
+  wolf pelts and the fur cloak, plus ambient life: fireflies at night, birds by day.
 - `game/src/weather.js` — rain squalls and thunderstorms: dimmed fires,
   regrowing berries, lightning flashes.
 - `game/src/input.js` — keyboard and mouse.
