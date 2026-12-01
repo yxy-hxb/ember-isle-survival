@@ -47,8 +47,11 @@ export function drawMinimap(ctx, game) {
   for (const h of game.world.herbs || []) if (h.hp > 0) dot(h.x, h.y, '#8fe388', 2);
   for (const pelt of game.world.pelts || []) dot(pelt.x, pelt.y, '#c9a25e', 2.5);
   for (const meat of game.world.meats || []) dot(meat.x, meat.y, '#ff9a7a', 2.5);
+  for (const pork of game.world.porks || []) dot(pork.x, pork.y, '#ffb0c8', 2.5);
   // Deer graze in tan — prey worth hunting, if you can corner one.
   for (const d of game.wildlife?.deer || []) dot(d.x, d.y, '#d8b988', 2.5);
+  // Boars root in dark plum — prey that charges back, so the dot warns you.
+  for (const b of game.wildlife?.boars || []) dot(b.x, b.y, '#a34d68', 3);
   // Wolves hunt in red — an alpha is a bigger red dot.
   for (const w of game.pack.wolves) dot(w.x, w.y, '#ff5a3c', w.alpha ? 5 : 3);
   // You, in the middle of it all: a white dot with a ring.

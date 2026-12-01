@@ -34,7 +34,7 @@ function randomLandPoint(rng) {
 export function createWorld(seed = 20261130) {
   const rng = makeRng(seed);
   const world = {
-    trees: [], rocks: [], bushes: [], herbs: [], pelts: [], meats: [], fires: [], shelters: [],
+    trees: [], rocks: [], bushes: [], herbs: [], pelts: [], meats: [], porks: [], fires: [], shelters: [],
     workbenches: [], spikes: [], signals: [],
     particles: [], floaters: [], flowers: [], palms: [], pond: null,
   };

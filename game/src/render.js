@@ -568,31 +568,35 @@ function drawInventoryBar(ctx, game) {
     ['🪨', 'STONE', inv.stone, '#9aa0a8'],
     ['🫐', 'BERRIES', inv.berries, '#e23b4e'],
     ['🐟', 'FISH', inv.fish || 0, '#7ec8f2'],
+    ['🌟', 'GOLD', inv.golden || 0, '#ffd23d'],
     ['🥩', 'MEAT', inv.meat || 0, '#ff9a7a'],
+    ['🐖', 'PORK', inv.pork || 0, '#ffb0c8'],
     ['🌿', 'HERBS', inv.herbs || 0, '#8fe388'],
     ['🦴', 'PELTS', inv.pelts || 0, '#c9a25e'],
     ['🍲', 'MEALS', inv.meals, '#ffb347'],
     ['🐠', 'GRILLED', inv.grilled || 0, '#ffd23d'],
     ['🍖', 'ROAST', inv.roast || 0, '#ffb27a'],
+    ['🍗', 'CHOP', inv.porkchop || 0, '#ffb0c8'],
     ['🪓', 'AXE', p.axe ? 1 : 0, '#c9a25e'],
     ['🔱', 'SPEAR', p.spear ? 1 : 0, '#7ec8f2'],
   ];
-  const bw = 88, gap = 6;
-  const total = items.length * bw + (items.length - 1) * gap;
-  let ix = (CONFIG.viewW - total) / 2;
+  const bw = 68, gap = 4;
+  // Left-aligned: with fifteen slots a centred bar would run under the
+  // minimap in the corner, so the bar starts at the screen's edge instead.
+  let ix = 12;
   const iy = CONFIG.viewH - 58;
   items.forEach(([icon, name, count, color]) => {
     ctx.fillStyle = count > 0 ? 'rgba(10,16,10,0.66)' : 'rgba(10,16,10,0.4)';
     ctx.beginPath(); ctx.roundRect(ix, iy, bw, 46, 9); ctx.fill();
-    ctx.font = '20px system-ui, sans-serif';
+    ctx.font = '17px system-ui, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(icon, ix + 10, iy + 29);
+    ctx.fillText(icon, ix + 5, iy + 29);
     ctx.fillStyle = count > 0 ? '#fff' : '#888';
-    ctx.font = 'bold 12px system-ui, sans-serif';
-    ctx.fillText(name, ix + 38, iy + 19);
+    ctx.font = 'bold 10px system-ui, sans-serif';
+    ctx.fillText(name, ix + 27, iy + 19);
     ctx.fillStyle = color;
-    ctx.font = 'bold 17px system-ui, sans-serif';
-    ctx.fillText(`× ${count}`, ix + 38, iy + 37);
+    ctx.font = 'bold 14px system-ui, sans-serif';
+    ctx.fillText(`× ${count}`, ix + 27, iy + 37);
     ix += bw + gap;
   });
 }
@@ -687,6 +691,51 @@ export function drawLightning(ctx, weather) {
   ctx.fillRect(0, 0, CONFIG.viewW, CONFIG.viewH);
 }
 
+// ---------- shooting stars ----------
+
+// Night only: now and then a star falls — a bright head and a fading trail,
+// there for a second and gone. Pure sky dressing, kept in module state so
+// the render pass owns it end to end.
+const meteors = [];
+let meteorClock = 0;
+let nextMeteorIn = 2.5;
+
+export function drawMeteors(ctx, sky, tick) {
+  const dt = Math.min(0.1, Math.max(0, tick - meteorClock));
+  meteorClock = tick;
+  if (!sky.isNight) { meteors.length = 0; return; }
+  nextMeteorIn -= dt;
+  if (nextMeteorIn <= 0) {
+    nextMeteorIn = 2 + Math.random() * 5;
+    meteors.push({
+      x: 150 + Math.random() * (CONFIG.viewW - 300), y: 24 + Math.random() * 90,
+      vx: -(260 + Math.random() * 180), vy: 150 + Math.random() * 90,
+      life: 0.9,
+    });
+  }
+  for (let i = meteors.length - 1; i >= 0; i--) {
+    const m = meteors[i];
+    m.x += m.vx * dt;
+    m.y += m.vy * dt;
+    m.life -= dt;
+    if (m.life <= 0) { meteors.splice(i, 1); continue; }
+    const fade = Math.min(1, m.life / 0.5);
+    const trail = 0.16; // the trail is a short slice of the path behind the head
+    const grad = ctx.createLinearGradient(m.x, m.y, m.x - m.vx * trail, m.y - m.vy * trail);
+    grad.addColorStop(0, `rgba(255,255,255,${0.95 * fade})`);
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(m.x, m.y);
+    ctx.lineTo(m.x - m.vx * trail, m.y - m.vy * trail);
+    ctx.stroke();
+    ctx.fillStyle = `rgba(255,250,220,${fade})`;
+    ctx.beginPath(); ctx.arc(m.x, m.y, 2.4, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
 function drawToasts(ctx, game) {
   ctx.font = 'bold 16px system-ui, sans-serif';
   ctx.textAlign = 'center';
@@ -711,6 +760,8 @@ export function scoreFor(game) {
   return game.day * 100
     + (s.wolvesDriven || 0) * 25
     + (s.hunted || 0) * 40
+    + (s.boarhunted || 0) * 50
+    + (s.golden || 0) * 30
     + (s.built || 0) * 15
     + (s.cooked || 0) * 10
     + (s.fished || 0) * 10
@@ -746,6 +797,11 @@ export function drawQuestArrow(ctx, game) {
       const dist = Math.hypot(d.x - game.player.x, d.y - game.player.y);
       if (dist < best) { best = dist; target = d; }
     }
+  } else if (quest.id === 'boarhunt' && game.wildlife) {
+    for (const b of game.wildlife.boars || []) {
+      const dist = Math.hypot(b.x - game.player.x, b.y - game.player.y);
+      if (dist < best) { best = dist; target = b; }
+    }
   }
   if (!target) return;
   const sx = target.x - game.cam.x;
@@ -773,9 +829,9 @@ export function drawTitle(ctx, game) {
   ctx.font = '17px system-ui, sans-serif';
   ctx.fillStyle = '#e8f0dc';
   const lines = [
-    'Gather wood, stone and berries by day. Fish the pond with a rod, pick healing herbs —',
+    'Gather wood, stone and berries by day. Fish the pond — a golden fish hides in it — pick herbs,',
     'build a campfire before dark, its light is the only thing the wolves fear.',
-    'Craft an axe and a spear at a workbench, hunt deer for roast venison, cook at the fire,',
+    'Craft an axe and a spear at a workbench, hunt deer and the charging boars, cook at the fire,',
     'wear a fur cloak made from wolf pelts. Light the signal fire on Day 3 to escape.',
   ];
   lines.forEach((l, i) => ctx.fillText(l, CONFIG.viewW / 2, 306 + i * 26));
