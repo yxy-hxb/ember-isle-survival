@@ -12,7 +12,9 @@ gift of meat — it follows you, barks the wolves off and digs up buried finds �
 build a campfire before dark — its light is the only thing the wolves fear —
 craft an axe and a spear at a workbench, cook meals at the fire, wear a fur
 cloak sewn from wolf pelts, chase crabs down the beach, pry open the supply
-crates the tide leaves at dawn, survive the nights a blood moon rises, watch
+crates the tide leaves at dawn, crack the message in a bottle and dig where
+its map marks the X, survive the nights a blood moon rises, watch the aurora
+dance on the clear ones, earn the isle's thirteen achievements, watch
 the isle turn to autumn on Day 4, and light
 the signal fire on Day 3 to escape. A complete survival game
 in vanilla JS canvas 2D, all art drawn in code, no network requests, no build step.
@@ -73,8 +75,11 @@ http://localhost:8083) and click or press Enter to start.
   and stalk you; they will not step into campfire light, but they will bite if
   they catch you in the open. From Night 2 an **alpha wolf** leads the pack —
   bigger, faster, red-eyed, and it bites harder. A torch swing drives them off,
-  and spike traps hurt any wolf that steps on them. Fireflies drift through the
-  dark, shooting stars fall now and then, and birds cross the daytime sky —
+  and spike traps hurt any wolf that steps on them. Fireflies drift through
+  the dark, shooting stars fall now and then, butterflies work the flowers
+  by day and birds cross the daytime sky — and on a clear night, when no
+  blood moon burns and no rain falls, the **aurora** dances over the isle:
+  slow curtains of green and violet light, there for no reason but beauty —
   the isle is alive even when nothing hunts you.
 - **Rain**: from Day 2, squalls roll in — fires burn lower, but every berry bush
   regrows and every herb plant grows back, so rain is a risk and a gift at once.
@@ -89,6 +94,22 @@ http://localhost:8083) and click or press Enter to start.
   pack comes two wolves stronger and faster, and every wolf that falls
   drops a second pelt, guaranteed — the most dangerous night on the isle
   is also the richest.
+- **The bottle and the treasure**: half of dawns wash a **message in a
+  bottle** up on the sand beside the crate. Pry it open (E) and the map
+  inside marks a spot inland with a **gold X** — on the ground, on your
+  minimap, and under the quest arrow. Walk there, dig (E), and the chest a
+  castaway before you buried is yours: a wolf pelt, herbs and berries,
+  and +80 score. One hunt at a time — and if the treasure quest is the one
+  on your tracker, the tide is guaranteed to deliver its bottle.
+- **Achievements**: thirteen badges hang in a cabinet the end screens draw:
+  Pathfinder and Master of the Isle for the quest chain, Wolfbane, Deer
+  Hunter, Boar Slayer and Crab Catcher for the hunt, Green Thumb for the
+  garden, Best Friend for the dog, Golden Touch for the pond's rarest
+  catch, Salvager for the crates, Treasure Hunter for the dig, Blood Moon
+  Survivor for standing at dawn after the red moon, and Autumn Witness
+  for seeing the isle turn. Each unlocks with a toast and a little fanfare
+  the moment the deed is done, and each is worth +25 score — a finished
+  run shows not just how long you lasted, but what you did with the time.
 - **The dog**: you are not the only castaway. A stray dog wanders the
   clearings, hungry and wary — it drifts back from a stranger, but a gift of
   raw meat or pork (hunt first, stand close, press F) wins it for good. From
@@ -105,19 +126,19 @@ http://localhost:8083) and click or press Enter to start.
   drift and sway to the ground. The longer you survive, the more the isle
   itself changes around you.
 - **Scoring**: every run is scored — days survived, wolves driven off, deer
-  and boars hunted, crabs caught, crates opened, a dog befriended, seeds
-  planted, golden fish caught, things
+  and boars hunted, crabs caught, crates opened, treasure dug up, a dog befriended, seeds
+  planted, golden fish caught, achievements unlocked, things
   built and cooked, quests finished — and the end screens award a rank from
   DRIFTWOOD to ISLE LEGEND.
 - **Dawn**: survive the night and the day counter ticks up. Rest near a shelter
   to slowly heal. Starving drains health, so keep eating berries.
-- **Quests**: a thirteen-step chain (gather → campfire → drive off a wolf →
+- **Quests**: a fourteen-step chain (gather → campfire → drive off a wolf →
   workbench + axe → spear → hunt a deer → cook a meal → catch a crab → hunt
   a boar → cook a
-  meat feast → befriend the stray dog → fur cloak → signal fire) turns
+  meat feast → befriend the stray dog → dig up the buried treasure → fur cloak → signal fire) turns
   gathering into a plan, and each step shows its live progress and steadies
   you (+10 health). A gold arrow over the current target — tree, deer, boar,
-  crab, or the stray dog itself — teaches the first minute by itself.
+  crab, the stray dog itself, or the bottle and its X — teaches the first minute by itself.
 - **Escape**: build the signal fire on Day 3 or later and light it — rescue is
   coming, and the game is won.
 
@@ -152,18 +173,20 @@ Four real renders of the game (1280×720), in `screenshots/`: the dusk camp
 under attack with the build & craft menu open, a deer bolting past, a boar
 at the camp's edge with its head down winding up a charge, your tamed dog on
 guard at your heel, your own sprouts growing by the camp, a supply crate
-still unopened on the sand and a crab scuttling past it (the cover), a
-rainy day fishing at the pond with the dog trotting along, a crab on the
+still unopened on the sand, the bottle that begins the treasure hunt beside
+it and a crab scuttling past (the cover), a
+rainy day fishing at the pond with the dog trotting along, butterflies over
+the flowers, the bottle's gold X glittering on the shore, a crab on the
 pond's shore, the deer herd
 grazing the bank and a boar rooting at the treeline, night defence against
 the alpha and the pack under a risen blood moon — the moon itself burning
 red — with the dog asleep by the fire under fireflies, and
-the rescue ending — the isle in autumn gold on Day 4 — with its score and
-rank. The
+the rescue ending — the isle in autumn gold on Day 4 — with its score, its
+rank, and the nine achievement badges the run earned lined up beneath. The
 `?shot=dusk|day|night|won` debug hook stages each scene from live gameplay
 state for the camera (`?shot=title|over` stage the title and game-over
 screens the same way). Open `?autotest=1` in a browser for the scripted
-playtest — it prints 82 PASS lines into `#test-result`.
+playtest — it prints 87 PASS lines into `#test-result`.
 
 ## Structure
 
@@ -179,20 +202,23 @@ playtest — it prints 82 PASS lines into `#test-result`.
 - `game/src/config.js` — every tuning number in one place.
 - `game/src/wolves.js` — wolf spawning, stalking, firelight fear, torch hits.
 - `game/src/crafting.js` — recipes: workbench tools, rod and cloak, cooking, spike traps.
-- `game/src/quests.js` — the thirteen-step quest chain, live progress, the escape goal.
+- `game/src/quests.js` — the fourteen-step quest chain, live progress, the escape goal.
 - `game/src/wildlife.js` — the deer herd (grazing, bolting, bedding down,
   hunting, dropped venison), the wild boars (rooting, the wind-up, the
   charge, dropped pork), and the beach crabs (sideways scuttling, the zigzag
   flee, burying at night, caught by hand), and how each is drawn.
 - `game/src/forage.js` — fishing (and the golden fish), medicinal herbs,
   berry seeds and the garden you plant yourself, wolf pelts and the fur
-  cloak, plus ambient life: fireflies at night, birds by day.
+  cloak, plus ambient life: fireflies at night, birds and butterflies by day.
+- `game/src/achievements.js` — the thirteen badges: what earns each one,
+  the moment it unlocks, and the cabinet the end screens draw.
 - `game/src/companion.js` — the stray dog: feeding it meat to befriend it,
   following, barking wolves off the camp, digging up finds, sleeping by
   the fire — and how it is drawn.
 - `game/src/events.js` — the isle's own surprises: the blood moon (a bigger,
   faster pack, richer pelts), the supply crates the tide leaves at dawn,
-  and the rainbow that stands after a squall.
+  the message in a bottle and the buried treasure its map marks, and the
+  rainbow that stands after a squall.
 - `game/src/world.js` — island generation, resources, particles, firelight,
   and the seasons: the day count that turns the isle to autumn.
 - `game/src/weather.js` — rain squalls and thunderstorms: dimmed fires,
