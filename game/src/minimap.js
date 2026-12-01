@@ -77,6 +77,8 @@ export function drawMinimap(ctx, game) {
   if (game.hive) dot(game.hive.x, game.hive.y, game.hive.honey > 0 ? '#ffcf4d' : '#a08c5a', 3);
   // The mushroom ring glows cap-red in the south grass — brighter with caps up.
   if (game.shrooms) dot(game.shrooms.x, game.shrooms.y, game.shrooms.spots.some((s) => s.ready) ? '#ff7a6b' : '#a05a4a', 2.5);
+  // The hot spring steams in warm teal in the east grass.
+  if (game.spring) dot(game.spring.x, game.spring.y, '#7ef0d4', 3);
   // Palms ring the beach in deep green — and their coconuts with them.
   for (const p of game.world.palms || []) dot(p.x, p.y, '#2f8a3c', 2);
   // A set fish trap waits in pond blue — working while you are elsewhere.
