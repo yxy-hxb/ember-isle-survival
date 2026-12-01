@@ -35,7 +35,7 @@ export function createWorld(seed = 20261130) {
   const rng = makeRng(seed);
   const world = {
     trees: [], rocks: [], bushes: [], herbs: [], pelts: [], meats: [], porks: [], fires: [], shelters: [],
-    workbenches: [], spikes: [], signals: [], sprouts: [],
+    workbenches: [], spikes: [], signals: [], sprouts: [], traps: [],
     particles: [], floaters: [], flowers: [], palms: [], pond: null,
     season: 'green', // the isle's colours, turned by the day count (see seasonForDay)
   };
@@ -77,7 +77,7 @@ export function createWorld(seed = 20261130) {
   world.pond = { x: cx + 520, y: cy - 320, rx: 130, ry: 80 };
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * Math.PI * 2;
-    world.palms.push({ x: cx + Math.cos(a) * 980, y: cy + Math.sin(a) * 640, lean: (rng() - 0.5) * 0.5, size: 0.9 + rng() * 0.4 });
+    world.palms.push({ x: cx + Math.cos(a) * 980, y: cy + Math.sin(a) * 640, lean: (rng() - 0.5) * 0.5, size: 0.9 + rng() * 0.4, nuts: CONFIG.palmNuts });
   }
   return world;
 }
@@ -102,6 +102,13 @@ export function nearestResource(world, x, y, maxDist) {
   consider(world.rocks, 'rock');
   consider(world.bushes, 'bush');
   consider(world.herbs, 'herb');
+  // A palm still carrying coconuts is a resource too: shake it (E) and a
+  // nut drops. A bare palm is just shade until dawn renews it.
+  for (const p of world.palms || []) {
+    if ((p.nuts || 0) <= 0) continue;
+    const d = Math.hypot(p.x - x, p.y - y);
+    if (d < bestD) { bestD = d; best = { kind: 'palm', node: p, dist: d }; }
+  }
   return best;
 }
 

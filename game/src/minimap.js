@@ -70,6 +70,10 @@ export function drawMinimap(ctx, game) {
   }
   // Your garden grows in pale green — sprouts you planted yourself.
   for (const s of game.world.sprouts || []) dot(s.x, s.y, '#b8f28a', 2);
+  // Palms ring the beach in deep green — and their coconuts with them.
+  for (const p of game.world.palms || []) dot(p.x, p.y, '#2f8a3c', 2);
+  // A set fish trap waits in pond blue — working while you are elsewhere.
+  for (const t of game.world.traps || []) dot(t.x, t.y, '#7ec8f2', 2.5);
   // The dog, in warm amber — a stray to find, or a friend at your heel.
   if (game.dog) dot(game.dog.x, game.dog.y, game.dog.tamed ? '#ffb347' : '#e8c890', 3);
   // Wolves hunt in red — an alpha is a bigger red dot.

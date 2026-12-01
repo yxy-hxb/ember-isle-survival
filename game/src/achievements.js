@@ -1,6 +1,6 @@
 // Ember Isle — achievements. Surviving is a score; this is the cabinet of
 // moments the isle remembers: the first wolf pack seen off, the golden fish,
-// the night the moon burned red and you were still standing at dawn. Thirteen
+// the night the moon burned red and you were still standing at dawn. Fifteen
 // badges hang here, each earned by a deed the stats already count — checked
 // every frame, celebrated with a toast and a fanfare the moment one lands,
 // and lined up on the end screens so a finished run shows what it was worth.
@@ -15,9 +15,11 @@ export const ACHIEVEMENTS = [
   { id: 'deer-hunter', icon: '🦌', name: 'Deer Hunter', chip: 'DEER HUNTER', desc: 'Hunt 3 deer' },
   { id: 'boar-slayer', icon: '🐗', name: 'Boar Slayer', chip: 'BOAR SLAYER', desc: 'Hunt 2 boars' },
   { id: 'crab-catcher', icon: '🦀', name: 'Crab Catcher', chip: 'CRAB CATCHER', desc: 'Catch 3 crabs by hand' },
+  { id: 'coconut-cracker', icon: '🥥', name: 'Coconut Cracker', chip: 'COCONUTS', desc: 'Shake 3 coconuts from the palms' },
   { id: 'green-thumb', icon: '🌱', name: 'Green Thumb', chip: 'GREEN THUMB', desc: 'Plant 3 berry seeds' },
   { id: 'best-friend', icon: '🐕', name: 'Best Friend', chip: 'BEST FRIEND', desc: 'Befriend the stray dog' },
   { id: 'golden-touch', icon: '🌟', name: 'Golden Touch', chip: 'GOLDEN TOUCH', desc: 'Catch the golden fish' },
+  { id: 'patient-fisher', icon: '🪤', name: 'Patient Fisher', chip: 'TRAPPER', desc: 'Let a fish trap catch 3 fish' },
   { id: 'salvager', icon: '📦', name: 'Salvager', chip: 'SALVAGER', desc: 'Open 2 washed-up crates' },
   { id: 'treasure-hunter', icon: '💎', name: 'Treasure Hunter', chip: 'TREASURE', desc: 'Dig up the buried treasure' },
   { id: 'blood-moon-survivor', icon: '🩸', name: 'Blood Moon Survivor', chip: 'BLOOD MOON', desc: 'Survive a blood moon night' },
@@ -38,9 +40,11 @@ function earned(game, id) {
     case 'deer-hunter': return (s.hunted || 0) >= 3;
     case 'boar-slayer': return (s.boarhunted || 0) >= 2;
     case 'crab-catcher': return (s.crabsCaught || 0) >= 3;
+    case 'coconut-cracker': return (s.coconuts || 0) >= 3;
     case 'green-thumb': return (s.seedsPlanted || 0) >= 3;
     case 'best-friend': return (s.dogTamed || 0) >= 1;
     case 'golden-touch': return (s.golden || 0) >= 1;
+    case 'patient-fisher': return (s.trapFish || 0) >= 3;
     case 'salvager': return (s.cratesOpened || 0) >= 2;
     case 'treasure-hunter': return (s.treasureDug || 0) >= 1;
     case 'blood-moon-survivor': return (s.bloodMoons || 0) >= 1;

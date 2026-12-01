@@ -132,7 +132,8 @@ function drawDecorations(ctx, world, sky) {
     ctx.fillStyle = lerpColor('#3f7a2e', '#1c3a13', sky.darkness * 0.7);
     ctx.fillRect(f.x - 1, f.y, 2, 6);
   }
-  // Palms on the beach ring.
+  // Palms on the beach ring — and the coconuts under their fronds, two
+  // brown nuts a palm, there to be shaken down until dawn renews them.
   for (const p of world.palms || []) {
     ctx.save(); ctx.translate(p.x, p.y);
     ctx.strokeStyle = lerpColor('#8a6a3a', '#4a3418', sky.darkness * 0.7);
@@ -144,6 +145,12 @@ function drawDecorations(ctx, world, sky) {
       ctx.beginPath();
       ctx.ellipse(p.lean * 60 + Math.cos(a) * 26, -52 * p.size + Math.sin(a) * 14, 26, 7, a, 0, Math.PI * 2);
       ctx.fill();
+    }
+    if ((p.nuts || 0) > 0) {
+      ctx.fillStyle = lerpColor('#6a4a26', '#33220e', sky.darkness * 0.7);
+      const crownX = p.lean * 60, crownY = -52 * p.size + 4;
+      ctx.beginPath(); ctx.arc(crownX - 6, crownY, 5.5, 0, Math.PI * 2); ctx.fill();
+      if (p.nuts > 1) { ctx.beginPath(); ctx.arc(crownX + 6, crownY + 2, 5.5, 0, Math.PI * 2); ctx.fill(); }
     }
     ctx.restore();
   }
@@ -579,6 +586,7 @@ function drawInventoryBar(ctx, game) {
     ['🥩', 'MEAT', inv.meat || 0, '#ff9a7a'],
     ['🐖', 'PORK', inv.pork || 0, '#ffb0c8'],
     ['🦀', 'CRAB', inv.crab || 0, '#ff7b4d'],
+    ['🥥', 'NUTS', inv.coconut || 0, '#d8b36a'],
     ['🌿', 'HERBS', inv.herbs || 0, '#8fe388'],
     ['🦴', 'PELTS', inv.pelts || 0, '#c9a25e'],
     ['🍲', 'MEAL', inv.meals, '#ffb347'],
@@ -589,8 +597,8 @@ function drawInventoryBar(ctx, game) {
     ['🪓', 'AXE', p.axe ? 1 : 0, '#c9a25e'],
     ['🔱', 'SPEAR', p.spear ? 1 : 0, '#7ec8f2'],
   ];
-  const bw = 58, gap = 3;
-  // Left-aligned and slim: with eighteen slots a centred bar would run under
+  const bw = 54, gap = 3;
+  // Left-aligned and slim: with nineteen slots a centred bar would run under
   // the minimap in the corner, so the bar starts at the screen's edge instead.
   let ix = 12;
   const iy = CONFIG.viewH - 58;
@@ -647,10 +655,10 @@ export function drawHUD(ctx, game) {
 
 function drawBuildMenu(ctx, game) {
   const rows = RECIPES.map((r, i) => ({
-    key: String(i + 1), name: r.name, desc: r.desc, cost: r.cost,
+    key: i < 9 ? String(i + 1) : i === 9 ? '0' : 'T', name: r.name, desc: r.desc, cost: r.cost,
     ok: !game.craftReason(r),
   }));
-  const w = 400, h = 52 + rows.length * 44;
+  const w = 400, h = 48 + rows.length * 40;
   const x = CONFIG.viewW - w - 16, y = 92;
   ctx.fillStyle = 'rgba(10,16,10,0.88)';
   ctx.beginPath(); ctx.roundRect(x, y, w, h, 12); ctx.fill();
@@ -662,22 +670,40 @@ function drawBuildMenu(ctx, game) {
   ctx.font = '12px system-ui, sans-serif';
   ctx.fillText('press a number, then click the ground', x + 16, y + 34);
   rows.forEach((r, i) => {
-    const ry = y + 46 + i * 44;
+    const ry = y + 42 + i * 40;
     ctx.fillStyle = r.ok ? 'rgba(255,233,168,0.16)' : 'rgba(255,255,255,0.05)';
-    ctx.beginPath(); ctx.roundRect(x + 10, ry, w - 20, 40, 8); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(x + 10, ry, w - 20, 36, 8); ctx.fill();
     ctx.fillStyle = r.ok ? '#fff' : '#999';
     ctx.font = 'bold 15px system-ui, sans-serif';
-    ctx.fillText(`[${r.key}] ${r.name}`, x + 22, ry + 13);
+    ctx.fillText(`[${r.key}] ${r.name}`, x + 22, ry + 12);
     ctx.font = '13px system-ui, sans-serif';
     ctx.fillStyle = '#cfd8c2';
-    ctx.fillText(r.desc, x + 22, ry + 30);
+    ctx.fillText(r.desc, x + 22, ry + 27);
     ctx.textAlign = 'right';
     ctx.fillStyle = r.ok ? '#8fe388' : '#e26a5a';
     ctx.font = 'bold 13px system-ui, sans-serif';
     const cost = Object.entries(r.cost).map(([k, v]) => `${v} ${k}`).join(' + ');
-    ctx.fillText(cost, x + w - 22, ry + 21);
+    ctx.fillText(cost, x + w - 22, ry + 19);
     ctx.textAlign = 'left';
   });
+}
+
+/** Morning mist: in the first stretch of the day, low white bands drift
+ *  over the isle and thin as the sun climbs — dawn made visible, gone by
+ *  mid-morning. Screen space, above the world, below the interface. */
+export function drawMist(ctx, time, tick) {
+  const strength = Math.max(0, 1 - time / 0.28);
+  if (strength <= 0) return;
+  ctx.save();
+  for (let i = 0; i < 4; i++) {
+    const y = 130 + i * 150 + Math.sin(tick * 0.12 + i * 1.7) * 14;
+    const x = Math.sin(tick * 0.05 + i * 2.3) * 120 - 160;
+    ctx.fillStyle = `rgba(238,246,252,${0.10 * strength})`;
+    ctx.beginPath();
+    ctx.ellipse(x + CONFIG.viewW / 2, y, CONFIG.viewW * 0.62, 30 + (i % 2) * 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 /** Rain streaks across the whole screen while a squall passes. */
@@ -818,6 +844,8 @@ export function scoreFor(game) {
     + (s.hunted || 0) * 40
     + (s.boarhunted || 0) * 50
     + (s.crabsCaught || 0) * 30
+    + (s.coconuts || 0) * 15
+    + (s.trapFish || 0) * 20
     + (s.cratesOpened || 0) * 25
     + (s.treasureDug || 0) * 80
     + (s.dogTamed || 0) * 60
@@ -872,6 +900,15 @@ export function drawQuestArrow(ctx, game) {
     }
   } else if (quest.id === 'dog' && game.dog && !game.dog.tamed) {
     target = game.dog; // the stray itself, wherever it is wandering
+  } else if (quest.id === 'trap') {
+    // A set trap, once there is one; until then, the pond it belongs in.
+    target = (game.world.traps && game.world.traps[0]) || game.world.pond || null;
+  } else if (quest.id === 'coconut') {
+    for (const p of game.world.palms || []) {
+      if ((p.nuts || 0) <= 0) continue;
+      const dist = Math.hypot(p.x - game.player.x, p.y - game.player.y);
+      if (dist < best) { best = dist; target = p; }
+    }
   } else if (quest.id === 'treasure' && game.events) {
     // The hunt, in order: the bottle on the beach, then the X it maps.
     target = game.events.bottle || game.events.treasure || null;
@@ -903,11 +940,11 @@ export function drawTitle(ctx, game) {
   ctx.fillStyle = '#e8f0dc';
   const lines = [
     'Gather wood, stone and berries by day. Fish the pond — a golden fish hides in it — pick herbs,',
-    'plant the seeds the bushes drop (G) and grow a garden by your camp. A stray dog wanders the isle:',
-    'feed it meat (F) and it follows you, barks the wolves off, and digs up what the isle buried.',
+    'plant seeds (G) and grow a garden, set a fish trap in the shallows (B, then T), shake the beach',
+    'palms for coconuts. A stray dog wanders the isle: feed it meat (F) — it follows, barks wolves off, digs.',
     'Hunt deer and boars, catch crabs on the beach. Bottles wash ashore with maps to buried treasure;',
     'crates land at dawn, clear nights dance with aurora, some nights a blood moon rises.',
-    'Earn the isle\'s thirteen achievements. On Day 4 it turns to autumn — light the signal fire on Day 3 to escape.',
+    'Earn the isle\'s fifteen achievements. On Day 4 it turns to autumn — light the signal fire on Day 3 to escape.',
   ];
   lines.forEach((l, i) => ctx.fillText(l, CONFIG.viewW / 2, 290 + i * 25));
   // Controls card.
