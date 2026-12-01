@@ -1,5 +1,5 @@
 // Ember Isle — quests. A shipwrecked survivor needs more than "survive": a chain
-// of sixteen goals turns gathering into a plan and gives the game an ending —
+// of seventeen goals turns gathering into a plan and gives the game an ending —
 // light the signal fire and escape. Each step also shows its live progress, so
 // the next goal is always visible at a glance. One file, one job: the quest
 // chain, its progress, and what completing a step earns.
@@ -17,6 +17,7 @@ export const QUEST_CHAIN = [
   { id: 'trap', title: 'Set a fish trap', hint: 'B, then T — set it in the pond shallows, it fishes for you' },
   { id: 'crab', title: 'Catch a crab', hint: 'On the beach — run it down, press E up close' },
   { id: 'coconut', title: 'Crack a coconut', hint: 'Shake a beach palm (E) — a nut drops, eat it with Q' },
+  { id: 'egg', title: 'Gather a hen\'s egg', hint: 'Hens scratch the grass — walk slow, take an egg (E), eat it with Q' },
   { id: 'boarhunt', title: 'Hunt a wild boar', hint: 'It charges — sidestep the rush, then spear it' },
   { id: 'feast', title: 'Cook a meat feast', hint: 'Roast venison or pork at the fire (C)' },
   { id: 'dog', title: 'Befriend the stray dog', hint: 'Feed it raw meat or pork — stand close, press F' },
@@ -66,6 +67,11 @@ export function questProgress(log, game) {
   }
   if (quest.id === 'crab') return `${Math.min(1, game.stats.crabsCaught || 0)} / 1 crab caught`;
   if (quest.id === 'coconut') return `${Math.min(1, game.stats.coconuts || 0)} / 1 coconut shaken down`;
+  if (quest.id === 'egg') {
+    if ((game.stats.eggs || 0) > 0) return 'an egg, gathered from the grass ✓';
+    const waiting = game.hens ? game.hens.eggs.length : 0;
+    return waiting > 0 ? `${waiting} egg${waiting === 1 ? '' : 's'} waiting in the grass` : 'the hens are still scratching — an egg comes with patience';
+  }
   if (quest.id === 'spear') return p.spear ? 'spear crafted ✓' : '0 / 1 spear';
   if (quest.id === 'hunt') return `${Math.min(1, game.stats.hunted || 0)} / 1 deer hunted`;
   if (quest.id === 'boarhunt') return `${Math.min(1, game.stats.boarhunted || 0)} / 1 boar hunted`;
@@ -100,6 +106,7 @@ export function updateQuests(log, game) {
     else if (quest.id === 'trap') done = !!(game.world.traps && game.world.traps.length > 0);
     else if (quest.id === 'crab') done = (game.stats.crabsCaught || 0) > 0;
     else if (quest.id === 'coconut') done = (game.stats.coconuts || 0) > 0;
+    else if (quest.id === 'egg') done = (game.stats.eggs || 0) > 0;
     else if (quest.id === 'spear') done = p.spear === true;
     else if (quest.id === 'hunt') done = (game.stats.hunted || 0) > 0;
     else if (quest.id === 'boarhunt') done = (game.stats.boarhunted || 0) > 0;

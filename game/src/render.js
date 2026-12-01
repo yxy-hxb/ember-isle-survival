@@ -619,6 +619,7 @@ function drawInventoryBar(ctx, game) {
     ['🐖', 'PORK', inv.pork || 0, '#ffb0c8'],
     ['🦀', 'CRAB', inv.crab || 0, '#ff7b4d'],
     ['🥥', 'NUTS', inv.coconut || 0, '#d8b36a'],
+    ['🥚', 'EGGS', inv.eggs || 0, '#ffe9a8'],
     ['⭐', 'STAR', inv.starfish || 0, '#ff9a3c'],
     ['🦪', 'SHELL', inv.shells || 0, '#f2c8e0'],
     ['🌿', 'HERBS', inv.herbs || 0, '#8fe388'],
@@ -631,8 +632,8 @@ function drawInventoryBar(ctx, game) {
     ['🪓', 'AXE', p.axe ? 1 : 0, '#c9a25e'],
     ['🔱', 'SPEAR', p.spear ? 1 : 0, '#7ec8f2'],
   ];
-  const bw = 50, gap = 2;
-  // Left-aligned and slim: with twenty-one slots a centred bar would run under
+  const bw = 47, gap = 2;
+  // Left-aligned and slim: with twenty-two slots a centred bar would run under
   // the minimap in the corner, so the bar starts at the screen's edge instead.
   let ix = 12;
   const iy = CONFIG.viewH - 58;
@@ -641,13 +642,13 @@ function drawInventoryBar(ctx, game) {
     ctx.beginPath(); ctx.roundRect(ix, iy, bw, 46, 9); ctx.fill();
     ctx.font = '16px system-ui, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(icon, ix + 4, iy + 29);
+    ctx.fillText(icon, ix + 3, iy + 29);
     ctx.fillStyle = count > 0 ? '#fff' : '#888';
-    ctx.font = 'bold 9px system-ui, sans-serif';
-    ctx.fillText(name, ix + 22, iy + 19);
+    ctx.font = 'bold 8.5px system-ui, sans-serif';
+    ctx.fillText(name, ix + 20, iy + 19);
     ctx.fillStyle = color;
-    ctx.font = 'bold 13px system-ui, sans-serif';
-    ctx.fillText(`× ${count}`, ix + 22, iy + 37);
+    ctx.font = 'bold 12.5px system-ui, sans-serif';
+    ctx.fillText(`× ${count}`, ix + 20, iy + 37);
     ix += bw + gap;
   });
 }
@@ -881,6 +882,7 @@ export function scoreFor(game) {
     + (s.starfish || 0) * 25
     + (s.shells || 0) * 15
     + (s.coconuts || 0) * 15
+    + (s.eggs || 0) * 12
     + (s.trapFish || 0) * 20
     + (s.cratesOpened || 0) * 25
     + (s.treasureDug || 0) * 80
@@ -945,6 +947,19 @@ export function drawQuestArrow(ctx, game) {
       const dist = Math.hypot(p.x - game.player.x, p.y - game.player.y);
       if (dist < best) { best = dist; target = p; }
     }
+  } else if (quest.id === 'egg' && game.hens) {
+    // An egg already waiting in the grass, first; until one lands, the
+    // nearest hen — where an egg is a matter of time and patience.
+    for (const e of game.hens.eggs || []) {
+      const dist = Math.hypot(e.x - game.player.x, e.y - game.player.y);
+      if (dist < best) { best = dist; target = e; }
+    }
+    if (!target) {
+      for (const h of game.hens.hens || []) {
+        const dist = Math.hypot(h.x - game.player.x, h.y - game.player.y);
+        if (dist < best) { best = dist; target = h; }
+      }
+    }
   } else if (quest.id === 'treasure' && game.events) {
     // The hunt, in order: the bottle on the beach, then the X it maps.
     target = game.events.bottle || game.events.treasure || null;
@@ -979,8 +994,8 @@ export function drawTitle(ctx, game) {
     'Fish the pond (a golden fish hides in it), pick herbs, plant seeds (G) and grow a garden,',
     'set a fish trap in the shallows (B, then T), shake the beach palms for coconuts.',
     'A stray dog wanders the isle: feed it meat (F) — it follows, barks wolves off, digs.',
-    'Hunt deer and boars, catch crabs, comb the dawn sand for starfish and shells; bottles wash',
-    'ashore with treasure maps. Earn the isle\'s sixteen achievements — escape by signal fire on Day 3.',
+    'Hunt deer and boars, catch crabs, comb the dawn sand; wild hens leave eggs in the grass,',
+    'dolphins circle the shore, bottles hide treasure maps. Seventeen achievements — escape Day 3.',
   ];
   lines.forEach((l, i) => ctx.fillText(l, CONFIG.viewW / 2, 290 + i * 25));
   // Controls card.

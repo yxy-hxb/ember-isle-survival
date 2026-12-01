@@ -315,7 +315,20 @@ export function createAmbient() {
       speed: 0.22 + Math.random() * 0.14, flap: Math.random() * Math.PI * 2,
     });
   }
-  return { flies, birds, wings, gulls };
+  // Dolphins own the water beyond the sand: two of them circle the isle
+  // just past the waterline, porpoising — a fin, a leap, a splash, gone.
+  // They never come ashore and nothing hunts them; they are the proof
+  // the sea around Ember Isle is as alive as the isle itself.
+  const dolphins = [];
+  for (let i = 0; i < 2; i++) {
+    dolphins.push({
+      a: i * 2.4 + 0.6, // where on the ring they swim
+      speed: (0.045 + i * 0.011) * (i === 0 ? 1 : -1), // one each way round
+      rf: 1.05 + i * 0.05, // how far past the waterline they hold
+      leap: i * 0.45, // the porpoising clock, staggered
+    });
+  }
+  return { flies, birds, wings, gulls, dolphins };
 }
 
 /** Fireflies drift, birds cross the sky, butterflies loop their meadows. */
@@ -341,6 +354,11 @@ export function updateAmbient(ambient, dt, tick) {
     g.flap += dt * 6.5;
     g.x = g.ax + Math.cos(g.a) * g.r;
     g.y = g.ay + Math.sin(g.a) * g.r * 0.45 + Math.sin(g.a * 2.3) * 9;
+  }
+  for (const d of ambient.dolphins || []) {
+    // Round and round the isle, forever mid-leap or just about to be.
+    d.a += d.speed * dt;
+    d.leap += dt * 0.42;
   }
 }
 
@@ -448,6 +466,70 @@ export function drawButterflies(ctx, ambient, cam, sky, tick) {
     }
     ctx.fillStyle = '#2c2118';
     ctx.beginPath(); ctx.ellipse(0, 0, 1.8, 5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+}
+
+/** Dolphins: two grey arcs porpoising around the isle, just past the
+ *  waterline. Half the cycle they are airborne — nose up, over, nose
+ *  down, a splash where they re-enter — and half they are a fin and a
+ *  widening ripple, there and not there. Day creatures, like the gulls:
+ *  at dusk the sea keeps them to itself. */
+export function drawDolphins(ctx, ambient, cam, sky, tick) {
+  if (sky.isNight || sky.darkness > 0.3) return;
+  const cx = CONFIG.worldW / 2, cy = CONFIG.worldH / 2;
+  for (const d of ambient.dolphins || []) {
+    const wx = cx + Math.cos(d.a) * d.rf * cx;
+    const wy = cy + Math.sin(d.a) * d.rf * cy;
+    const sx = wx - cam.x, sy = wy - cam.y;
+    if (sx < -80 || sx > CONFIG.viewW + 80 || sy < -80 || sy > CONFIG.viewH + 80) continue;
+    // Heading: the tangent to the ring at this point, flipped when the
+    // dolphin swims the other way round. The body is drawn facing +x
+    // and the context turns it onto its course.
+    let heading = Math.atan2(Math.cos(d.a) * cy, -Math.sin(d.a) * cx);
+    if (d.speed < 0) heading += Math.PI;
+    const ph = d.leap % 1;
+    ctx.save();
+    ctx.translate(sx, sy);
+    if (ph < 0.38) {
+      // Airborne: the arc of the leap, nose following the curve — up
+      // out of the water, over, and down toward the splash.
+      const t = ph / 0.38;
+      const h = Math.sin(t * Math.PI) * 46;
+      const pitch = -Math.cos(t * Math.PI) * 0.7;
+      // A splash ring where the leap began, fading as she climbs.
+      ctx.strokeStyle = `rgba(230,245,255,${0.5 * (1 - t)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(0, 2, 8 + t * 16, 3 + t * 5, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.save();
+      ctx.translate(0, -h);
+      ctx.rotate(heading + pitch);
+      // The body: one sleek grey-blue arc, paler at the belly.
+      ctx.fillStyle = '#7d99ae';
+      ctx.beginPath(); ctx.ellipse(0, 0, 27, 7.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#c8d8e2';
+      ctx.beginPath(); ctx.ellipse(2, 3.4, 21, 3.6, 0, 0, Math.PI * 2); ctx.fill();
+      // Dorsal fin and tail fluke, the dolphin's two signatures.
+      ctx.fillStyle = '#6d8a9e';
+      ctx.beginPath(); ctx.moveTo(-2, -5); ctx.quadraticCurveTo(3, -14, 8, -6); ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-25, 0); ctx.lineTo(-35, -6.5); ctx.lineTo(-32, 0); ctx.lineTo(-35, 6.5);
+      ctx.closePath(); ctx.fill();
+      // The beak: a short grey snout at the front.
+      ctx.beginPath(); ctx.moveTo(24, -1.6); ctx.lineTo(33, 0.6); ctx.lineTo(24, 2.6); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    } else {
+      // Underway below: a fin cutting the surface and a ripple spreading.
+      const rt = (ph - 0.38) / 0.62;
+      ctx.strokeStyle = `rgba(230,245,255,${0.4 * (1 - rt)})`;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.ellipse(0, 2, 10 + rt * 30, 3.5 + rt * 9, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#6d8a9e';
+      ctx.save();
+      ctx.rotate(heading);
+      ctx.beginPath(); ctx.moveTo(-6, 2); ctx.quadraticCurveTo(0, -9, 7, 2); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
     ctx.restore();
   }
 }
