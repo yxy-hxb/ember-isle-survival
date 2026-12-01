@@ -108,6 +108,10 @@ export const CONFIG = {
   honeyFood: 40, // a honeycomb: the sweetest found food — richer than a coconut, short of a cooked meal
   honeyHeal: 12, // and it heals like a meal does; the hive asks patience, not fire
   hiveRegrowSec: 55, // an emptied hive is heavy with comb again in under a minute
+  shroomFood: 20, // a wild mushroom: a healer's snack — modest food, real mending
+  shroomHeal: 20, // picked from the ring and eaten raw with Q, no fire, no cooking
+  shroomRegrowSec: 40, // a picked cap pushes back up in well under a minute
+  shroomSpots: 5, // the fairy ring south of the landing holds five caps at once
   bloodMoonChance: 0.35, // from day 3, some nights the moon rises red
   bloodMoonWolfBonus: 2, // a blood moon's pack holds two extra wolves
   crateChance: 0.6, // most dawns, the tide leaves a supply crate on the beach
