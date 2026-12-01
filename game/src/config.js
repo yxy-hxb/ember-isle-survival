@@ -116,6 +116,11 @@ export const CONFIG = {
   springRadius: 50, // stand this close to the pool's heart and you are in the water
   springQuestSec: 5, // a first real soak: five counted seconds in the spring
   springBadgeSec: 25, // the Warm Bath badge asks twenty-five counted seconds, all told
+  stonesRadius: 58, // stand this close to the ring's heart and you are inside the stones
+  stonesChargeSec: 12, // twelve counted night-seconds in the ring gather one moon blessing
+  stonesHeal: 20, // a blessing mends like a good meal and a warm fire together
+  stonesFood: 20, // and it feeds, too — moonlight is the isle's strangest supper
+  stonesBadgeCount: 3, // the Moonwatcher badge asks three blessings, three brave nights
   bloodMoonChance: 0.35, // from day 3, some nights the moon rises red
   bloodMoonWolfBonus: 2, // a blood moon's pack holds two extra wolves
   crateChance: 0.6, // most dawns, the tide leaves a supply crate on the beach

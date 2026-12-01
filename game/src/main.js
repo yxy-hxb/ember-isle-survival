@@ -14,6 +14,7 @@ import { createHens, updateHens, nearestEgg, collectEgg, drawHens } from './hens
 import { createHive, updateHive, harvestHoney, drawHive } from './bees.js';
 import { createShrooms, updateShrooms, pickShroom, drawShrooms, shroomsReady } from './shrooms.js';
 import { createSpring, updateSpring, drawSpring, inSpring } from './spring.js';
+import { createStones, updateStones, drawStones, inStones, stonesAwake } from './stones.js';
 import { createWildlife, updateWildlife, swingAtDeer, settleDeer, collectMeats, swingAtBoars, settleBoars, collectPorks, drawDeer, drawMeats, drawBoars, drawPorks, nearestCrab, catchCrab, drawCrabs } from './wildlife.js';
 import { createEvents, rollBloodMoon, spawnCrate, openCrate, spawnBottle, pickupBottle, digTreasure, startRainbow, updateEvents, drawCrate, drawBottle, drawTreasureMark, drawRainbow } from './events.js';
 import { createAchievements, checkAchievements } from './achievements.js';
@@ -57,6 +58,7 @@ export const game = {
   hive: null, // the wild hive in the west tree: honey for whoever comes back to it
   shrooms: null, // the mushroom ring south of the landing: red caps, a healer's snack
   spring: null, // the hot spring east of the landing: warm water that mends a standing survivor
+  stones: null, // the standing stones north of the landing: a night ring that pays a moon blessing
   achievements: null, // the cabinet of badges this run has earned
   weather: null,
   quests: null,
@@ -100,6 +102,7 @@ function startGame() {
   game.hive = createHive();
   game.shrooms = createShrooms();
   game.spring = createSpring();
+  game.stones = createStones();
   game.achievements = createAchievements();
   game.weather = createWeather();
   game.quests = createQuestLog();
@@ -766,6 +769,13 @@ function update(dt) {
     if (soakedBefore === 0 && (game.stats.soaked || 0) >= 1) toast('♨ The hot spring! Stand in the water — its warmth mends you.');
   }
 
+  // The standing stones: at night the runes wake, and a survivor who
+  // stands in the ring gathers moonlight until the blessing lands.
+  if (game.stones && updateStones(game, dt)) {
+    toast('🌙 A moon blessing! The old stones mend and feed you.');
+    sfx.quest();
+  }
+
   // Weather: rain squalls water the berries and dim the fires; from day 3 a
   // squall can turn into a thunderstorm, and lightning splits the sky.
   const weatherEvent = updateWeather(game.weather, dt, game.day, game.world);
@@ -826,6 +836,7 @@ function render() {
   drawHive(ctx, game.hive, game.world, game.cam, sky, game.tick);
   drawShrooms(ctx, game.shrooms, game.cam, sky, game.tick);
   drawSpring(ctx, game.spring, game.cam, sky, game.tick);
+  drawStones(ctx, game.stones, game.cam, sky, game.tick);
   drawDog(ctx, game.dog, game.cam, sky, game.tick);
   drawPlayer(ctx, game.player, game.cam, sky, game.tick);
   if (game.ambient) drawFireflies(ctx, game.ambient, game.cam, sky, game.tick);
@@ -1165,16 +1176,17 @@ function stageShot(mode) {
     game.world.signals[0].lit = true;
     game.world.signals[0].x = p.x + 200; game.world.signals[0].y = p.y - 80;
     p.x = game.world.signals[0].x - 90; p.y = game.world.signals[0].y + 60;
-    game.quests.index = 20; game.quests.done = ['gather', 'fire', 'defend', 'workbench', 'spear', 'hunt', 'cook', 'trap', 'crab', 'coconut', 'egg', 'honey', 'shroom', 'spring', 'boarhunt', 'feast', 'dog', 'treasure', 'cloak', 'escape'];
+    game.quests.index = 21; game.quests.done = ['gather', 'fire', 'defend', 'workbench', 'spear', 'hunt', 'cook', 'trap', 'crab', 'coconut', 'egg', 'honey', 'shroom', 'spring', 'moon', 'boarhunt', 'feast', 'dog', 'treasure', 'cloak', 'escape'];
     game.stats.wolvesDriven = 6;
     game.stats.honey = 3;
     game.stats.shrooms = 5;
     game.stats.soaked = 25;
+    game.stats.blessings = 3;
     game.stats.treasureDug = 1;
     if (game.events) game.events.treasureDug = true;
-    // The cabinet this run filled: fifteen badges on the victory screen.
+    // The cabinet this run filled: sixteen badges on the victory screen.
     if (game.achievements) {
-      game.achievements.unlocked = ['pathfinder', 'isle-master', 'wolfbane', 'deer-hunter', 'boar-slayer', 'crab-catcher', 'beachcomber', 'green-thumb', 'best-friend', 'treasure-hunter', 'patient-fisher', 'egg-hunter', 'beekeeper', 'forager', 'warm-bath'];
+      game.achievements.unlocked = ['pathfinder', 'isle-master', 'wolfbane', 'deer-hunter', 'boar-slayer', 'crab-catcher', 'beachcomber', 'green-thumb', 'best-friend', 'treasure-hunter', 'patient-fisher', 'egg-hunter', 'beekeeper', 'forager', 'warm-bath', 'moonwatcher'];
     }
     game.state = 'won';
     // The dog that shared the isle with you, waiting out the rescue too.
@@ -1609,6 +1621,22 @@ function runSelfTest() {
     ok('the spring water mends a standing survivor', game.player.health > 56);
     drawSpring(ctx, game.spring, game.cam, game.sky, game.tick);
     ok('the hot spring, its boulders and its steam draw', true);
+    // The standing stones: a north ring that sleeps by day — stand in it
+    // at night and the gathered moonlight lands as a blessing.
+    ok('standing stones ring the north hill', !!game.stones && !inStones(game));
+    game.player.x = game.stones.x; game.player.y = game.stones.y;
+    game.player.health = 40; game.player.hunger = 40;
+    game.stats.blessings = 0; game.stones.charge = 0;
+    const daySky = game.sky;
+    game.sky = { ...daySky, isNight: false };
+    ok('the stones sleep by day', !stonesAwake(game) && updateStones(game, 5) === false && (game.stats.blessings || 0) === 0);
+    game.sky = { ...daySky, isNight: true };
+    const blessed = updateStones(game, CONFIG.stonesChargeSec);
+    ok('a night in the ring gathers a moon blessing', stonesAwake(game) && inStones(game) && blessed && game.stats.blessings === 1);
+    ok('the blessing mends and feeds', game.player.health === 40 + CONFIG.stonesHeal && game.player.hunger === 40 + CONFIG.stonesFood);
+    game.sky = daySky;
+    drawStones(ctx, game.stones, game.cam, game.sky, game.tick);
+    ok('the standing stones, their runes and their moonlight draw', true);
     // Achievements: deeds the stats already count earn their badges the
     // moment the cabinet is checked.
     game.stats.wolvesDriven = 10;
@@ -1695,7 +1723,7 @@ function runSelfTest() {
     // Quests: the chain advances as the game state satisfies each step.
     const done = updateQuests(game.quests, game);
     ok('quest chain advances', done.length > 0 && game.quests.index > 0);
-    ok('quest chain has twenty steps', QUEST_CHAIN.length === 20);
+    ok('quest chain has twenty-one steps', QUEST_CHAIN.length === 21);
     // Signal fire: only from day 3, and lighting it wins the game.
     game.day = 3;
     game.player.inv.wood = 30; game.player.inv.stone = 10;
@@ -1783,6 +1811,7 @@ if (shotMode) {
   game.hive = createHive();
   game.shrooms = createShrooms();
   game.spring = createSpring();
+  game.stones = createStones();
   game.achievements = createAchievements();
   game.weather = createWeather();
   game.quests = createQuestLog();

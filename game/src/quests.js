@@ -1,5 +1,5 @@
 // Ember Isle — quests. A shipwrecked survivor needs more than "survive": a chain
-// of twenty goals turns gathering into a plan and gives the game an ending —
+// of twenty-one goals turns gathering into a plan and gives the game an ending —
 // light the signal fire and escape. Each step also shows its live progress, so
 // the next goal is always visible at a glance. One file, one job: the quest
 // chain, its progress, and what completing a step earns.
@@ -22,6 +22,7 @@ export const QUEST_CHAIN = [
   { id: 'honey', title: 'Take honey from the wild hive', hint: 'West of the landing, a hive hangs in an old tree — take the comb (E), eat it with Q' },
   { id: 'shroom', title: 'Pick a wild mushroom', hint: 'Red caps ring the grass south of the landing — pick one (E), eat it with Q' },
   { id: 'spring', title: 'Bathe in the hot spring', hint: 'East of the landing, steam rises off warm water — stand in it and mend' },
+  { id: 'moon', title: 'Take a moon blessing', hint: 'North of the landing, old stones ring a hill — stand in the circle at night, while the runes glow' },
   { id: 'boarhunt', title: 'Hunt a wild boar', hint: 'It charges — sidestep the rush, then spear it' },
   { id: 'feast', title: 'Cook a meat feast', hint: 'Roast venison or pork at the fire (C)' },
   { id: 'dog', title: 'Befriend the stray dog', hint: 'Feed it raw meat or pork — stand close, press F' },
@@ -90,6 +91,13 @@ export function questProgress(log, game) {
     if (soaked >= CONFIG.springQuestSec) return 'warm through, mended ✓';
     return game.spring ? `${soaked} / ${CONFIG.springQuestSec} seconds soaked — the steam is east` : 'the steam is east of the landing';
   }
+  if (quest.id === 'moon') {
+    if ((game.stats.blessings || 0) > 0) return 'blessed by the old stones ✓';
+    const charge = game.stones ? Math.floor(game.stones.charge) : 0;
+    return game.sky && game.sky.isNight
+      ? `${charge} / ${CONFIG.stonesChargeSec} seconds gathered — stand in the ring`
+      : 'the runes wake at night — the stones are north';
+  }
   if (quest.id === 'spear') return p.spear ? 'spear crafted ✓' : '0 / 1 spear';
   if (quest.id === 'hunt') return `${Math.min(1, game.stats.hunted || 0)} / 1 deer hunted`;
   if (quest.id === 'boarhunt') return `${Math.min(1, game.stats.boarhunted || 0)} / 1 boar hunted`;
@@ -128,6 +136,7 @@ export function updateQuests(log, game) {
     else if (quest.id === 'honey') done = (game.stats.honey || 0) > 0;
     else if (quest.id === 'shroom') done = (game.stats.shrooms || 0) > 0;
     else if (quest.id === 'spring') done = (game.stats.soaked || 0) >= CONFIG.springQuestSec;
+    else if (quest.id === 'moon') done = (game.stats.blessings || 0) > 0;
     else if (quest.id === 'spear') done = p.spear === true;
     else if (quest.id === 'hunt') done = (game.stats.hunted || 0) > 0;
     else if (quest.id === 'boarhunt') done = (game.stats.boarhunted || 0) > 0;

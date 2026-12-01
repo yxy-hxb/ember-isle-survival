@@ -888,6 +888,7 @@ export function scoreFor(game) {
     + (s.honey || 0) * 18
     + (s.shrooms || 0) * 14
     + (s.soaked || 0) * 2
+    + (s.blessings || 0) * 30
     + (s.trapFish || 0) * 20
     + (s.cratesOpened || 0) * 25
     + (s.treasureDug || 0) * 80
@@ -974,6 +975,9 @@ export function drawQuestArrow(ctx, game) {
   } else if (quest.id === 'spring' && game.spring) {
     // The hot spring itself: east of the landing, where the steam rises.
     target = game.spring;
+  } else if (quest.id === 'moon' && game.stones) {
+    // The standing stones themselves: north of the landing, runes asleep till dark.
+    target = game.stones;
   } else if (quest.id === 'treasure' && game.events) {
     // The hunt, in order: the bottle on the beach, then the X it maps.
     target = game.events.bottle || game.events.treasure || null;
@@ -1009,7 +1013,7 @@ export function drawTitle(ctx, game) {
     'set a fish trap in the shallows (B, then T), shake the beach palms for coconuts.',
     'A stray dog wanders the isle: feed it meat (F) — it follows, barks wolves off, digs.',
     'Hunt deer and boars, catch crabs, comb the dawn sand; wild hens leave eggs in the grass,',
-    'a wild hive drips honey, mushrooms ring the south grass, a hot spring steams in the east, dolphins circle the shore. Twenty achievements — escape Day 3.',
+    'a wild hive drips honey, mushrooms ring the south grass, a hot spring steams in the east, standing stones glow north under the moon, dolphins circle the shore. Twenty-one achievements — escape Day 3.',
   ];
   lines.forEach((l, i) => ctx.fillText(l, CONFIG.viewW / 2, 290 + i * 25));
   // Controls card.
