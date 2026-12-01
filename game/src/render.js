@@ -172,6 +172,37 @@ export function drawWorld(ctx, world, cam, time, tick) {
 }
 
 function drawStructures(ctx, world, sky) {
+  // The wreck of your own ship: broken planks crossed like a raft that
+  // lost, a barrel with iron bands, a scrap of torn sail — half-buried
+  // south-west of the landing. One salvage in it; afterwards it fades to
+  // splinters, a landmark instead of a larder.
+  if (world.wreck) {
+    const wreck = world.wreck;
+    ctx.save(); ctx.translate(wreck.x, wreck.y);
+    ctx.globalAlpha = wreck.hp > 0 ? 1 : 0.45;
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.beginPath(); ctx.ellipse(0, 12, 46, 12, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = lerpColor('#8a5a2b', '#3d2712', sky.darkness * 0.7);
+    ctx.save(); ctx.rotate(-0.32); ctx.fillRect(-40, -6, 80, 11); ctx.restore();
+    ctx.save(); ctx.rotate(0.24); ctx.fillRect(-36, -1, 74, 10); ctx.restore();
+    ctx.fillStyle = lerpColor('#6b4423', '#33200f', sky.darkness * 0.7);
+    ctx.save(); ctx.rotate(-0.32); ctx.fillRect(-40, -1.5, 80, 2.4); ctx.restore();
+    // The barrel: staves and two iron bands — the stone in the salvage.
+    ctx.fillStyle = lerpColor('#a97c46', '#54401f', sky.darkness * 0.7);
+    ctx.beginPath(); ctx.roundRect(18, -26, 24, 30, 6); ctx.fill();
+    ctx.fillStyle = lerpColor('#5a5e66', '#2c2e33', sky.darkness * 0.7);
+    ctx.fillRect(18, -19, 24, 3.4);
+    ctx.fillRect(18, -6, 24, 3.4);
+    // A scrap of the sail that brought you here.
+    ctx.fillStyle = lerpColor('#e8e2d0', '#8a8578', sky.darkness * 0.7);
+    ctx.beginPath(); ctx.moveTo(-34, -8); ctx.lineTo(-16, -22); ctx.lineTo(-12, -6); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    if (wreck.hp > 0) {
+      ctx.fillStyle = '#ffe9a8';
+      ctx.font = 'bold 13px system-ui, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('THE WRECK — search it (E)', wreck.x, wreck.y - 42);
+    }
+  }
   for (const w of world.workbenches || []) {
     // Workbench: a plank table with tools on it — the crafting station.
     ctx.save(); ctx.translate(w.x, w.y);
@@ -317,9 +348,10 @@ function drawResources(ctx, world, tick, sky) {
     ctx.beginPath(); ctx.arc(sway + 12, -26 * t.size, 18 * t.size, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
-  // Particles and pickup sparkles.
+  // Particles and pickup sparkles. Smoke rides the same loop but thinner:
+  // a hearth's breath is a suggestion of grey, never a blob.
   for (const p of world.particles) {
-    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    ctx.globalAlpha = Math.max(0, p.life / p.maxLife) * (p.smoke ? 0.16 : 1);
     ctx.fillStyle = p.color;
     ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
   }
@@ -587,6 +619,8 @@ function drawInventoryBar(ctx, game) {
     ['🐖', 'PORK', inv.pork || 0, '#ffb0c8'],
     ['🦀', 'CRAB', inv.crab || 0, '#ff7b4d'],
     ['🥥', 'NUTS', inv.coconut || 0, '#d8b36a'],
+    ['⭐', 'STAR', inv.starfish || 0, '#ff9a3c'],
+    ['🦪', 'SHELL', inv.shells || 0, '#f2c8e0'],
     ['🌿', 'HERBS', inv.herbs || 0, '#8fe388'],
     ['🦴', 'PELTS', inv.pelts || 0, '#c9a25e'],
     ['🍲', 'MEAL', inv.meals, '#ffb347'],
@@ -597,8 +631,8 @@ function drawInventoryBar(ctx, game) {
     ['🪓', 'AXE', p.axe ? 1 : 0, '#c9a25e'],
     ['🔱', 'SPEAR', p.spear ? 1 : 0, '#7ec8f2'],
   ];
-  const bw = 54, gap = 3;
-  // Left-aligned and slim: with nineteen slots a centred bar would run under
+  const bw = 50, gap = 2;
+  // Left-aligned and slim: with twenty-one slots a centred bar would run under
   // the minimap in the corner, so the bar starts at the screen's edge instead.
   let ix = 12;
   const iy = CONFIG.viewH - 58;
@@ -610,10 +644,10 @@ function drawInventoryBar(ctx, game) {
     ctx.fillText(icon, ix + 4, iy + 29);
     ctx.fillStyle = count > 0 ? '#fff' : '#888';
     ctx.font = 'bold 9px system-ui, sans-serif';
-    ctx.fillText(name, ix + 24, iy + 19);
+    ctx.fillText(name, ix + 22, iy + 19);
     ctx.fillStyle = color;
     ctx.font = 'bold 13px system-ui, sans-serif';
-    ctx.fillText(`× ${count}`, ix + 24, iy + 37);
+    ctx.fillText(`× ${count}`, ix + 22, iy + 37);
     ix += bw + gap;
   });
 }
@@ -844,6 +878,8 @@ export function scoreFor(game) {
     + (s.hunted || 0) * 40
     + (s.boarhunted || 0) * 50
     + (s.crabsCaught || 0) * 30
+    + (s.starfish || 0) * 25
+    + (s.shells || 0) * 15
     + (s.coconuts || 0) * 15
     + (s.trapFish || 0) * 20
     + (s.cratesOpened || 0) * 25
@@ -939,12 +975,12 @@ export function drawTitle(ctx, game) {
   ctx.font = '17px system-ui, sans-serif';
   ctx.fillStyle = '#e8f0dc';
   const lines = [
-    'Gather wood, stone and berries by day. Fish the pond — a golden fish hides in it — pick herbs,',
-    'plant seeds (G) and grow a garden, set a fish trap in the shallows (B, then T), shake the beach',
-    'palms for coconuts. A stray dog wanders the isle: feed it meat (F) — it follows, barks wolves off, digs.',
-    'Hunt deer and boars, catch crabs on the beach. Bottles wash ashore with maps to buried treasure;',
-    'crates land at dawn, clear nights dance with aurora, some nights a blood moon rises.',
-    'Earn the isle\'s fifteen achievements. On Day 4 it turns to autumn — light the signal fire on Day 3 to escape.',
+    'Gather wood, stone and berries by day — and salvage the wreck by your landing for its last timber.',
+    'Fish the pond (a golden fish hides in it), pick herbs, plant seeds (G) and grow a garden,',
+    'set a fish trap in the shallows (B, then T), shake the beach palms for coconuts.',
+    'A stray dog wanders the isle: feed it meat (F) — it follows, barks wolves off, digs.',
+    'Hunt deer and boars, catch crabs, comb the dawn sand for starfish and shells; bottles wash',
+    'ashore with treasure maps. Earn the isle\'s sixteen achievements — escape by signal fire on Day 3.',
   ];
   lines.forEach((l, i) => ctx.fillText(l, CONFIG.viewW / 2, 290 + i * 25));
   // Controls card.

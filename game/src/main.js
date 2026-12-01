@@ -8,7 +8,8 @@ import { createWolfPack, updateWolves, swingTorch, spawnAlphaWolf } from './wolv
 import { RECIPES, craftableReason, craftRecipe, cookMealAtFire, eatBestFood } from './crafting.js';
 import { QUEST_CHAIN, createQuestLog, currentQuest, updateQuests } from './quests.js';
 import { createWeather, updateWeather, strikeLightning } from './weather.js';
-import { createAmbient, updateAmbient, drawFireflies, drawBirds, drawButterflies, nearPond, tryFish, useHerb, dropPelt, collectPelts, biteAfterCloak, plantSeed, updateGarden, drawSprouts, nearestTrap, trapInShallows, updateTraps, collectTrap, drawTraps } from './forage.js';
+import { createAmbient, updateAmbient, drawFireflies, drawBirds, drawButterflies, drawGulls, nearPond, tryFish, useHerb, dropPelt, collectPelts, biteAfterCloak, plantSeed, updateGarden, drawSprouts, nearestTrap, trapInShallows, updateTraps, collectTrap, drawTraps } from './forage.js';
+import { createBeach, spawnBeachTreasures, nearestBeachTreasure, collectBeachTreasure, drawBeachTreasures } from './beach.js';
 import { createWildlife, updateWildlife, swingAtDeer, settleDeer, collectMeats, swingAtBoars, settleBoars, collectPorks, drawDeer, drawMeats, drawBoars, drawPorks, nearestCrab, catchCrab, drawCrabs } from './wildlife.js';
 import { createEvents, rollBloodMoon, spawnCrate, openCrate, spawnBottle, pickupBottle, digTreasure, startRainbow, updateEvents, drawCrate, drawBottle, drawTreasureMark, drawRainbow } from './events.js';
 import { createAchievements, checkAchievements } from './achievements.js';
@@ -47,6 +48,7 @@ export const game = {
   wildlife: null, // the deer herd: prey for the spear, meat for the fire
   dog: null, // the stray: a friend to win with meat, then a guard for the camp
   events: null, // the isle's own surprises: blood moons, washed-up crates, rainbows
+  beach: null, // the tide's small treasures: starfish and shells in the sand
   achievements: null, // the cabinet of badges this run has earned
   weather: null,
   quests: null,
@@ -57,7 +59,7 @@ export const game = {
   buildOpen: false,
   buildChoice: null,
   toasts: [],
-  stats: { gathered: 0, gatheredWood: 0, built: 0, wolvesDriven: 0, eaten: 0, cooked: 0, fished: 0, herbsUsed: 0, hunted: 0, boarhunted: 0, feasts: 0, golden: 0, dogTamed: 0, seedsPlanted: 0, crabsCaught: 0, cratesOpened: 0, treasureDug: 0, bloodMoons: 0, coconuts: 0, trapFish: 0 },
+  stats: { gathered: 0, gatheredWood: 0, built: 0, wolvesDriven: 0, eaten: 0, cooked: 0, fished: 0, herbsUsed: 0, hunted: 0, boarhunted: 0, feasts: 0, golden: 0, dogTamed: 0, seedsPlanted: 0, crabsCaught: 0, cratesOpened: 0, treasureDug: 0, bloodMoons: 0, coconuts: 0, trapFish: 0, starfish: 0, shells: 0 },
   tick: 0,
   swingCooldown: 0,
   gatherCooldown: 0,
@@ -72,7 +74,7 @@ try { game.bestDays = Number(localStorage.getItem('ember-isle-best') || 0) || 0;
 function newPlayer(x, y) {
   return {
     x, y, health: CONFIG.healthMax, hunger: 80,
-    inv: { wood: 0, stone: 0, berries: 2, meals: 0, fish: 0, herbs: 0, pelts: 0, grilled: 0, meat: 0, roast: 0, pork: 0, porkchop: 0, golden: 0, seeds: 0, crab: 0, crabcake: 0, coconut: 0 },
+    inv: { wood: 0, stone: 0, berries: 2, meals: 0, fish: 0, herbs: 0, pelts: 0, grilled: 0, meat: 0, roast: 0, pork: 0, porkchop: 0, golden: 0, seeds: 0, crab: 0, crabcake: 0, coconut: 0, starfish: 0, shells: 0 },
     torch: false, axe: false, spear: false, rod: false, cloak: false,
     moving: false, faceX: 1, faceY: 0,
     swingT: 0, swingAngle: 0, hurtT: 0,
@@ -85,6 +87,7 @@ function startGame() {
   game.wildlife = createWildlife();
   game.dog = createDog();
   game.events = createEvents();
+  game.beach = createBeach();
   game.achievements = createAchievements();
   game.weather = createWeather();
   game.quests = createQuestLog();
@@ -96,7 +99,7 @@ function startGame() {
   game.buildOpen = false;
   game.buildChoice = null;
   game.toasts = [];
-  game.stats = { gathered: 0, gatheredWood: 0, built: 0, wolvesDriven: 0, eaten: 0, cooked: 0, fished: 0, herbsUsed: 0, hunted: 0, boarhunted: 0, feasts: 0, golden: 0, dogTamed: 0, seedsPlanted: 0, crabsCaught: 0, cratesOpened: 0, treasureDug: 0, bloodMoons: 0, coconuts: 0, trapFish: 0 };
+  game.stats = { gathered: 0, gatheredWood: 0, built: 0, wolvesDriven: 0, eaten: 0, cooked: 0, fished: 0, herbsUsed: 0, hunted: 0, boarhunted: 0, feasts: 0, golden: 0, dogTamed: 0, seedsPlanted: 0, crabsCaught: 0, cratesOpened: 0, treasureDug: 0, bloodMoons: 0, coconuts: 0, trapFish: 0, starfish: 0, shells: 0 };
   game.frozenTime = false;
   game.fishCooldown = 0;
   game.winTimer = 0;
@@ -209,8 +212,35 @@ function tryGather() {
     else toast('The crabs have buried themselves in the sand for the night.');
     return;
   }
+  // A starfish or a shell the tide left, glinting at your feet: the beach
+  // pays the walker who looks down. Curios, not food — score and glory.
+  const treasure = nearestBeachTreasure(game.beach, p.x, p.y, CONFIG.gatherRange);
+  if (treasure) {
+    collectBeachTreasure(game, treasure);
+    game.gatherCooldown = 0.28;
+    sfx.treasure();
+    return;
+  }
   const found = nearestResource(game.world, p.x, p.y, CONFIG.gatherRange);
   if (!found) {
+    // The wreck of your own ship, searched once: good timber and a
+    // barrel's iron, and then only splinters. It asks nothing be near —
+    // the salvage fires only when no living resource claims the key.
+    const wreck = game.world.wreck;
+    if (wreck && wreck.hp > 0 && Math.hypot(wreck.x - p.x, wreck.y - p.y) < CONFIG.gatherRange) {
+      wreck.hp = 0;
+      p.inv.wood += 4;
+      p.inv.stone += 1;
+      game.stats.gathered += 1;
+      game.stats.gatheredWood += 4;
+      game.gatherCooldown = 0.28;
+      addFloater(game.world, wreck.x, wreck.y - 46, '+4 WOOD', '#ffd27a');
+      addFloater(game.world, wreck.x, wreck.y - 28, '+1 STONE', '#dfe3e8');
+      spawnParticles(game.world, wreck.x, wreck.y - 8, '#8a5a2b', 14, 100);
+      sfx.build();
+      toast('You salvage the wreck of your own ship — good timber, one last time.');
+      return;
+    }
     if (nearPond(game.world, p.x, p.y)) toast('Something swims in the pond — craft a FISHING ROD (B, then 9)!');
     else toast('Nothing to gather here — walk up to a tree, rock or bush.');
     return;
@@ -552,6 +582,9 @@ function updateDayClock(dt) {
       // And the palms hang full again: two fresh coconuts on every one.
       for (const palm of game.world.palms || []) palm.nuts = CONFIG.palmNuts;
     }
+    // The tide combs the beach too: starfish and shells glinting in the
+    // wet sand for whoever walks the shore and looks down.
+    if (spawnBeachTreasures(game) > 0) toast('⭐ The tide combed the beach — starfish and shells glint in the sand!');
   }
   if (prevTime < CONFIG.nightStart && game.time >= CONFIG.nightStart) {
     // Dusk decides the night's character: from day 3, the moon may rise red.
@@ -653,6 +686,8 @@ function update(dt) {
   });
   // Fireflies drift, birds cross the sky.
   if (game.ambient) updateAmbient(game.ambient, dt, game.tick);
+  // Now and then a gull cries over the shore — the isle's daytime voice.
+  if (game.ambient && !game.sky.isNight && Math.random() < dt * 0.05) sfx.gull();
 
   // Island events tick: the rainbow thins, the pack feels the moon.
   updateEvents(game, dt);
@@ -713,6 +748,7 @@ function render() {
   drawTraps(ctx, game.world, game.cam, sky, game.tick);
   drawCrate(ctx, game.events, game.cam, sky, game.tick);
   drawBottle(ctx, game.events, game.cam, sky, game.tick);
+  drawBeachTreasures(ctx, game.beach, game.cam, sky, game.tick);
   drawTreasureMark(ctx, game.events, game.cam, sky, game.tick);
   drawMeats(ctx, game.world, game.cam, sky);
   drawPorks(ctx, game.world, game.cam, sky);
@@ -724,6 +760,7 @@ function render() {
   drawPlayer(ctx, game.player, game.cam, sky, game.tick);
   if (game.ambient) drawFireflies(ctx, game.ambient, game.cam, sky, game.tick);
   if (game.ambient) drawButterflies(ctx, game.ambient, game.cam, sky, game.tick);
+  if (game.ambient) drawGulls(ctx, game.ambient, game.cam, sky, game.tick);
   drawNightOverlay(ctx, game.world, game.player, game.cam, sky, game.weather);
   drawRain(ctx, game.weather);
   // A blood moon stains the whole night red.
@@ -818,8 +855,18 @@ function stageCamp(p, opts = {}) {
   p.inv.fish = 2; p.inv.herbs = 1; p.inv.pelts = 1; p.inv.grilled = 1;
   p.inv.meat = 1; p.inv.roast = 1; p.inv.pork = 1; p.inv.porkchop = 1; p.inv.golden = 1; p.inv.seeds = 2;
   p.inv.crab = 1; p.inv.crabcake = 1; p.inv.coconut = 2;
+  p.inv.starfish = 1; p.inv.shells = 2;
   p.torch = true; p.axe = true; p.spear = true; p.rod = true; p.cloak = true;
   game.world.fires.push({ x: p.x + 150, y: p.y - 40 });
+  // The hearth's breath: a still column of smoke over the campfire, seeded
+  // by hand because a staged frame never ticks the particle simulation.
+  for (let i = 0; i < 7; i++) {
+    game.world.particles.push({
+      x: game.world.fires[0].x + (i % 3 - 1) * 7 + i * 1.5, y: game.world.fires[0].y - 34 - i * 17,
+      vx: 0, vy: 0, life: 2.4 - i * 0.22, maxLife: 2.4,
+      color: '#a8adb5', size: 6 + i * 2.4, smoke: true,
+    });
+  }
   game.world.shelters.push({ x: p.x - 190, y: p.y + 90 });
   game.world.workbenches.push({ x: p.x + 230, y: p.y + 110 });
   game.world.spikes.push({ x: p.x - 60, y: p.y - 150 }, { x: p.x + 60, y: p.y + 180 }, { x: p.x - 240, y: p.y - 60 });
@@ -900,6 +947,12 @@ function stageShot(mode) {
     // tide left a bottle beside the crate: the treasure hunt, begun.
     if (game.events) game.events.crate = { x: p.x - 430, y: p.y + 245, phase: 0 };
     if (game.events) game.events.bottle = { x: p.x - 352, y: p.y + 262, phase: 1.2 };
+    // And the tide's small treasures glint in the sand beside them: a
+    // starfish and a shell, combed up by whoever walks the shore.
+    if (game.beach) {
+      game.beach.starfish.push({ x: p.x - 392, y: p.y + 232, phase: 0.7 });
+      game.beach.shells.push({ x: p.x - 316, y: p.y + 246, phase: 2.1 });
+    }
     // A beach palm at the frame's edge, still heavy with coconuts.
     game.world.palms.push({ x: p.x - 492, y: p.y + 168, lean: 0.35, size: 1.15, nuts: 2 });
     // Butterflies work the camp's flowers even at dusk.
@@ -969,6 +1022,15 @@ function stageShot(mode) {
         w.x = w.ax; w.y = w.ay;
       }
     }
+    // Gulls circle the pond — the shore's air, in frame above the water.
+    if (game.ambient && game.ambient.gulls) {
+      game.ambient.gulls[0].ax = pond.x; game.ambient.gulls[0].ay = pond.y - 26;
+      game.ambient.gulls[1].ax = pond.x - 170; game.ambient.gulls[1].ay = pond.y + 66;
+      for (const g of game.ambient.gulls) {
+        g.x = g.ax + Math.cos(g.a) * g.r;
+        g.y = g.ay + Math.sin(g.a) * g.r * 0.45;
+      }
+    }
     // The bottle's map, opened: its gold X glitters on the grass inland —
     // the treasure hunt, mid-hunt, in the same frame as the fishing.
     if (game.events) game.events.treasure = { x: p.x + 330, y: p.y - 170, phase: 0.6 };
@@ -1022,9 +1084,9 @@ function stageShot(mode) {
     game.stats.wolvesDriven = 6;
     game.stats.treasureDug = 1;
     if (game.events) game.events.treasureDug = true;
-    // The cabinet this run filled: ten badges on the victory screen.
+    // The cabinet this run filled: eleven badges on the victory screen.
     if (game.achievements) {
-      game.achievements.unlocked = ['pathfinder', 'isle-master', 'wolfbane', 'deer-hunter', 'boar-slayer', 'crab-catcher', 'green-thumb', 'best-friend', 'treasure-hunter', 'patient-fisher'];
+      game.achievements.unlocked = ['pathfinder', 'isle-master', 'wolfbane', 'deer-hunter', 'boar-slayer', 'crab-catcher', 'beachcomber', 'green-thumb', 'best-friend', 'treasure-hunter', 'patient-fisher'];
     }
     game.state = 'won';
     // The dog that shared the isle with you, waiting out the rescue too.
@@ -1347,6 +1409,36 @@ function runSelfTest() {
     dryTrap.timer = CONFIG.trapCatchSec * 3;
     updateTraps(game, 0.1);
     ok('a trap on dry grass catches nothing', game.world.traps.length === 2 && dryTrap.fish === 0);
+    // The wreck: the ship you came on waits in the grass south-west of the
+    // landing with one good salvage in it — timber and a barrel's iron —
+    // and then only splinters. Clear its patch first: the salvage only
+    // fires when no living resource claims the key.
+    ok('the wreck of your ship waits by the landing', !!game.world.wreck && game.world.wreck.hp === 1);
+    for (const list of [game.world.trees, game.world.rocks, game.world.bushes, game.world.herbs]) {
+      for (const n of list) if (Math.hypot(n.x - game.world.wreck.x, n.y - game.world.wreck.y) < 130) n.hp = 0;
+    }
+    for (const pl of game.world.palms) if (Math.hypot(pl.x - game.world.wreck.x, pl.y - game.world.wreck.y) < 130) pl.nuts = 0;
+    game.player.x = game.world.wreck.x; game.player.y = game.world.wreck.y;
+    const wreckWood0 = game.player.inv.wood;
+    const wreckStone0 = game.player.inv.stone;
+    game.gatherCooldown = 0; tryGather();
+    ok('searching the wreck salvages its timber and iron', game.world.wreck.hp === 0 && game.player.inv.wood === wreckWood0 + 4 && game.player.inv.stone === wreckStone0 + 1);
+    game.gatherCooldown = 0; tryGather();
+    ok('the wreck gives up its salvage only once', game.player.inv.wood === wreckWood0 + 4);
+    // Beachcombing: the tide leaves starfish and shells in the sand, and a
+    // walker who looks down combs them up — curios for score and glory.
+    const spawnedTreasures = spawnBeachTreasures(game, true);
+    ok('the tide leaves starfish and shells on the sand', spawnedTreasures >= 2 && game.beach.starfish.length >= 1 && game.beach.shells.length >= 1);
+    const star = game.beach.starfish[0];
+    if (nearPond(game.world, star.x, star.y)) { star.x = CONFIG.worldW / 2; star.y = CONFIG.worldH / 2 + 640; }
+    game.player.x = star.x; game.player.y = star.y;
+    game.gatherCooldown = 0; tryGather();
+    ok('a starfish on the sand is combed up', game.player.inv.starfish === 1 && game.stats.starfish === 1 && game.beach.starfish.length === 0);
+    const shellItem = game.beach.shells[0];
+    if (nearPond(game.world, shellItem.x, shellItem.y)) { shellItem.x = CONFIG.worldW / 2 + 120; shellItem.y = CONFIG.worldH / 2 + 620; }
+    game.player.x = shellItem.x; game.player.y = shellItem.y;
+    game.gatherCooldown = 0; tryGather();
+    ok('a shell on the sand is combed up too', game.player.inv.shells === 1 && game.stats.shells === 1 && game.beach.shells.length === 0);
     // Achievements: deeds the stats already count earn their badges the
     // moment the cabinet is checked.
     game.stats.wolvesDriven = 10;
@@ -1356,6 +1448,9 @@ function runSelfTest() {
     game.stats.trapFish = 3;
     const freshBadges2 = checkAchievements(game);
     ok('coconut and trapper badges unlock too', freshBadges2.some((b) => b.id === 'coconut-cracker') && freshBadges2.some((b) => b.id === 'patient-fisher'));
+    game.stats.starfish = 3; game.stats.shells = 2;
+    const freshBadges3 = checkAchievements(game);
+    ok('the beachcomber badge unlocks', freshBadges3.some((b) => b.id === 'beachcomber'));
     // The new sky, shore and cabinet dressing all draw without error.
     drawAurora(ctx, { isNight: true, darkness: 0.66 }, game.tick + 5);
     drawButterflies(ctx, game.ambient, game.cam, { isNight: false, darkness: 0 }, game.tick);
@@ -1380,6 +1475,19 @@ function runSelfTest() {
     drawMist(ctx, 0.08, game.tick);
     drawMist(ctx, 0.6, game.tick);
     ok('fish traps and morning mist draw', true);
+    // Seagulls circle the shore's air and draw without error.
+    drawGulls(ctx, game.ambient, game.cam, { isNight: false, darkness: 0 }, game.tick);
+    ok('seagulls draw over the shore', game.ambient.gulls.length === 3);
+    // Campfire smoke: a fire left burning breathes a soft grey column.
+    game.world.particles = game.world.particles.filter((pt) => !pt.smoke);
+    updateParticles(game.world, 1);
+    ok('campfire smoke rises', game.world.particles.some((pt) => pt.smoke));
+    // The tide's treasures glint in the sand and draw without error.
+    game.beach.starfish.push({ x: game.player.x + 50, y: game.player.y + 20, phase: 0 });
+    game.beach.shells.push({ x: game.player.x + 80, y: game.player.y + 40, phase: 1 });
+    drawBeachTreasures(ctx, game.beach, game.cam, game.sky, game.tick);
+    game.beach.starfish.length = 0; game.beach.shells.length = 0;
+    ok('starfish and shells draw in the sand', true);
     // The seasons turn: day 4 wears autumn, and the isle draws in gold.
     ok('day 4 turns the isle to autumn', seasonForDay(4) === 'autumn' && seasonForDay(3) === 'green');
     game.world.season = 'autumn';
@@ -1488,6 +1596,7 @@ if (shotMode) {
   game.pack = createWolfPack();
   game.wildlife = createWildlife();
   game.events = createEvents();
+  game.beach = createBeach();
   game.achievements = createAchievements();
   game.weather = createWeather();
   game.quests = createQuestLog();

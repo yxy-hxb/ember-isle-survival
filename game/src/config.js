@@ -87,6 +87,9 @@ export const CONFIG = {
   trapCatchSec: 40, // a set fish trap lands a fish this often, left alone
   trapMaxFish: 2, // and holds at most two before it must be emptied (E)
   trapShallows: 1.35, // a trap fishes only inside this pond-ellipse factor
+  beachTreasureMax: 3, // the sand holds at most three starfish and three shells at once
+  starfishChance: 0.85, // most dawns leave a starfish; a second rides a kinder tide
+  shellChance: 0.85, // shells wash up on the same tide
   crabCount: 5, // red crabs scuttling the sand ring, replaced as they are caught
   crabCatchRange: 72, // close enough to grab: press E and the crab is yours
   crabFleeRadius: 105, // a crab sidesteps away from anything this close

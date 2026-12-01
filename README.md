@@ -9,6 +9,7 @@ wood, stone and berries by day, fish the pond with a rod, pick medicinal herbs,
 plant the seeds the bushes drop and grow a garden by your camp, hunt the deer
 herd and the charging wild boars with a spear, befriend the stray dog with a
 gift of meat — it follows you, barks the wolves off and digs up buried finds —
+salvage your own shipwreck for its last timber,
 build a campfire before dark — its light is the only thing the wolves fear —
 craft an axe and a spear at a workbench, cook meals at the fire, wear a fur
 cloak sewn from wolf pelts, chase crabs down the beach, shake coconuts from
@@ -16,7 +17,8 @@ the beach palms, set a fish trap in the pond shallows and let it fish while
 you work, pry open the supply
 crates the tide leaves at dawn, crack the message in a bottle and dig where
 its map marks the X, survive the nights a blood moon rises, watch the aurora
-dance on the clear ones, earn the isle's fifteen achievements, watch
+dance on the clear ones, comb starfish and shells from the dawn sand, earn
+the isle's sixteen achievements, watch
 the isle turn to autumn on Day 4, and light
 the signal fire on Day 3 to escape. A complete survival game
 in vanilla JS canvas 2D, all art drawn in code, no network requests, no build step.
@@ -29,7 +31,7 @@ http://localhost:8083) and click or press Enter to start.
 | Input | Action |
 | --- | --- |
 | WASD / Arrow keys | Move |
-| E or mouse click | Gather nearby wood / stone / berries / herbs — fish at the pond with a rod, catch a crab up close, shake a palm for a coconut, empty a fish trap, or open a washed-up crate |
+| E or mouse click | Gather nearby wood / stone / berries / herbs — fish at the pond with a rod, catch a crab up close, shake a palm for a coconut, empty a fish trap, open a washed-up crate, comb a starfish or shell off the sand, or search your shipwreck |
 | B, then 1–9, 0, T | Build & craft menu (campfire, shelter, torch, workbench, axe, spear, spikes, signal fire, fishing rod, fur cloak, fish trap) |
 | Click the ground | Place the chosen building |
 | Space | Swing torch / spear (drives wolves off, hunts deer and boars) |
@@ -47,6 +49,12 @@ http://localhost:8083) and click or press Enter to start.
   A rich clearing around the landing spot means the first minute is already busy.
   The day's first stretch still wears its **morning mist** — soft bands of it
   drifting over the grass while the isle wakes, gone before the sun is high.
+- **The wreck**: south-west of the landing, half-buried in the grass, lie the
+  broken planks and the barrel of the ship that brought you — the wreck of
+  your own arrival. Search it (E) once: **+4 wood and +1 stone** of good
+  timber and iron, the first morning's most honest work, and enough with the
+  clearing's trees to raise your first campfire before dark. Afterwards it
+  fades to splinters — a landmark, not a larder.
 - **Hunting**: a herd of deer grazes the clearings — prey, not decoration.
   They bolt from you and from wolves alike, and bed down at night. Corner one
   and a spear thrust (or two torch hits) brings it down; its meat drops on the
@@ -70,6 +78,14 @@ http://localhost:8083) and click or press Enter to start.
   hunger and +8 health, no fire, no cooking, no pond trip. The palms hang
   full again every dawn, so the beach is a pantry that refills itself —
   as long as you remember to shake it.
+- **Beachcombing**: the palms are not the beach's only gift. Every dawn the
+  tide combs the sand and leaves **starfish and shells** glinting in it —
+  walk the shore, look down, and press E to comb them up. They are not food
+  and they build nothing: they are the isle's curios, worth **+25 score a
+  starfish and +15 a shell** the moment they are pocketed, they ride in
+  their own two slots in your pack, they glint on your minimap, and five of
+  them earn the Beachcomber badge. Seagulls circle the pond and the shores
+  above it all, crying now and then over the water.
 - **Fishing**: the pond is a resource, not decoration. Craft a fishing rod at
   the workbench (B, then 9), stand at the water's edge and press E — a caught
   fish grills at the campfire into a fine meal (+50 hunger, +15 health). And
@@ -96,7 +112,10 @@ http://localhost:8083) and click or press Enter to start.
   by day and birds cross the daytime sky — and on a clear night, when no
   blood moon burns and no rain falls, the **aurora** dances over the isle:
   slow curtains of green and violet light, there for no reason but beauty —
-  the isle is alive even when nothing hunts you.
+  the isle is alive even when nothing hunts you. And every campfire breathes
+  a slow column of **smoke** into the sky — a lived-in camp reads from
+  across the isle, and the lit signal fire's smoke climbs thickest of all,
+  the column a rescue ship actually sees.
 - **Rain**: from Day 2, squalls roll in — fires burn lower, but every berry bush
   regrows and every herb plant grows back, so rain is a risk and a gift at once.
   From Day 3 some squalls turn into **thunderstorms**: heavier rain, and
@@ -117,9 +136,10 @@ http://localhost:8083) and click or press Enter to start.
   castaway before you buried is yours: a wolf pelt, herbs and berries,
   and +80 score. One hunt at a time — and if the treasure quest is the one
   on your tracker, the tide is guaranteed to deliver its bottle.
-- **Achievements**: fifteen badges hang in a cabinet the end screens draw:
+- **Achievements**: sixteen badges hang in a cabinet the end screens draw:
   Pathfinder and Master of the Isle for the quest chain, Wolfbane, Deer
-  Hunter, Boar Slayer and Crab Catcher for the hunt, Coconut Cracker for
+  Hunter, Boar Slayer and Crab Catcher for the hunt, Beachcomber for the
+  treasures the tide leaves in the sand, Coconut Cracker for
   the palms, Green Thumb for the
   garden, Best Friend for the dog, Golden Touch for the pond's rarest
   catch, Patient Fisher for letting a trap do the fishing, Salvager for the crates, Treasure Hunter for the dig, Blood Moon
@@ -143,7 +163,7 @@ http://localhost:8083) and click or press Enter to start.
   drift and sway to the ground. The longer you survive, the more the isle
   itself changes around you.
 - **Scoring**: every run is scored — days survived, wolves driven off, deer
-  and boars hunted, crabs caught, coconuts shaken down, fish trapped,
+  and boars hunted, crabs caught, starfish and shells combed up, coconuts shaken down, fish trapped,
   crates opened, treasure dug up, a dog befriended, seeds
   planted, golden fish caught, achievements unlocked, things
   built and cooked, quests finished — and the end screens award a rank from
@@ -196,9 +216,10 @@ fish trap included — a deer bolting past, a boar
 at the camp's edge with its head down winding up a charge, your tamed dog on
 guard at your heel, your own sprouts growing by the camp, a supply crate
 still unopened on the sand, the bottle that begins the treasure hunt beside
-it, a crab scuttling past and a beach palm heavy with coconuts at the
+it, a starfish and a shell the tide combed into the sand next to them, a crab scuttling past and a beach palm heavy with coconuts at the
 frame's edge (the cover), a
-rainy day fishing at the pond with the dog trotting along, your fish trap
+rainy day fishing at the pond with the dog trotting along, seagulls circling
+over the water, your fish trap
 working the shallows beside you — its catch of two already waiting in the
 bubble over it — butterflies over
 the flowers, the bottle's gold X glittering on the shore, a crab on the
@@ -207,11 +228,11 @@ grazing the bank and a boar rooting at the treeline, night defence against
 the alpha and the pack under a risen blood moon — the moon itself burning
 red — with the dog asleep by the fire under fireflies, and
 the rescue ending — the isle in autumn gold on Day 4 — with its score, its
-rank, and the ten achievement badges the run earned lined up beneath. The
+rank, and the eleven achievement badges the run earned lined up beneath. The
 `?shot=dusk|day|night|won` debug hook stages each scene from live gameplay
 state for the camera (`?shot=title|over` stage the title and game-over
 screens the same way). Open `?autotest=1` in a browser for the scripted
-playtest — it prints 96 PASS lines into `#test-result`.
+playtest — it prints 106 PASS lines into `#test-result`.
 
 ## Structure
 
@@ -235,8 +256,10 @@ playtest — it prints 96 PASS lines into `#test-result`.
 - `game/src/forage.js` — fishing (and the golden fish), the fish traps that
   fish the shallows on their own, medicinal herbs,
   berry seeds and the garden you plant yourself, wolf pelts and the fur
-  cloak, plus ambient life: fireflies at night, birds and butterflies by day.
-- `game/src/achievements.js` — the fifteen badges: what earns each one,
+  cloak, plus ambient life: fireflies at night, birds, seagulls and butterflies by day.
+- `game/src/beach.js` — beachcombing: the starfish and shells the tide
+  leaves in the sand at dawn, combing them up, and how they glint.
+- `game/src/achievements.js` — the sixteen badges: what earns each one,
   the moment it unlocks, and the cabinet the end screens draw.
 - `game/src/companion.js` — the stray dog: feeding it meat to befriend it,
   following, barking wolves off the camp, digging up finds, sleeping by

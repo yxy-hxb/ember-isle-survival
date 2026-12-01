@@ -36,7 +36,7 @@ export function createWorld(seed = 20261130) {
   const world = {
     trees: [], rocks: [], bushes: [], herbs: [], pelts: [], meats: [], porks: [], fires: [], shelters: [],
     workbenches: [], spikes: [], signals: [], sprouts: [], traps: [],
-    particles: [], floaters: [], flowers: [], palms: [], pond: null,
+    particles: [], floaters: [], flowers: [], palms: [], pond: null, wreck: null,
     season: 'green', // the isle's colours, turned by the day count (see seasonForDay)
   };
   for (let i = 0; i < 46; i++) {
@@ -79,6 +79,11 @@ export function createWorld(seed = 20261130) {
     const a = (i / 10) * Math.PI * 2;
     world.palms.push({ x: cx + Math.cos(a) * 980, y: cy + Math.sin(a) * 640, lean: (rng() - 0.5) * 0.5, size: 0.9 + rng() * 0.4, nuts: CONFIG.palmNuts });
   }
+  // The wreck of the ship that brought you: broken planks and a barrel,
+  // half-buried in the grass south-west of the landing. One good salvage
+  // in it — timber and iron — and then only splinters. The first morning's
+  // most honest work, waiting where every run begins.
+  world.wreck = { x: cx - 420, y: cy + 330, hp: 1 };
   return world;
 }
 
@@ -129,6 +134,15 @@ export function addFloater(world, x, y, text, color = '#ffe9a8') {
 
 export function updateParticles(world, dt) {
   for (const p of world.particles) {
+    if (p.smoke) {
+      // Campfire smoke: it climbs, thins and drifts sideways on a slow
+      // wobble, swelling as it rises — a hearth's breath, not an ember.
+      p.x += (p.vx + Math.sin(p.life * 2 + p.maxLife * 7) * 7) * dt;
+      p.y += p.vy * dt;
+      p.size += 8 * dt;
+      p.life -= dt;
+      continue;
+    }
     if (p.leaf) {
       // A falling leaf: it sinks, swaying side to side, nothing like an ember.
       p.vy = Math.min(42, p.vy + 60 * dt);
@@ -156,7 +170,8 @@ export function updateParticles(world, dt) {
   for (const f of world.floaters) { f.y -= 34 * dt; f.life -= dt; }
   world.floaters = world.floaters.filter((f) => f.life > 0);
   for (const t of world.trees) t.shakeT = Math.max(0, (t.shakeT || 0) - dt);
-  // Campfire embers drift up.
+  // Campfire embers drift up — and with them, a slow column of smoke:
+  // a lived-in camp reads from across the isle by its hearth's breath.
   for (const fire of world.fires) {
     if (Math.random() < dt * 14) {
       world.particles.push({
@@ -166,8 +181,17 @@ export function updateParticles(world, dt) {
         color: Math.random() < 0.5 ? '#ffb347' : '#ff7b2f', size: 2 + Math.random() * 2.5,
       });
     }
+    if (Math.random() < dt * 7) {
+      world.particles.push({
+        x: fire.x + (Math.random() - 0.5) * 10, y: fire.y - 26,
+        vx: (Math.random() - 0.5) * 8, vy: -36 - Math.random() * 16,
+        life: 1.6 + Math.random() * 0.8, maxLife: 2.4,
+        color: '#a8adb5', size: 5 + Math.random() * 4, smoke: true,
+      });
+    }
   }
-  // A lit signal fire throws a tall column of embers skyward.
+  // A lit signal fire throws a tall column of embers skyward — and a
+  // thicker smoke above them, the column a rescue ship actually sees.
   for (const s of world.signals) {
     if (!s.lit) continue;
     if (Math.random() < dt * 30) {
@@ -176,6 +200,14 @@ export function updateParticles(world, dt) {
         vx: (Math.random() - 0.5) * 20, vy: -120 - Math.random() * 80,
         life: 1 + Math.random() * 0.8, maxLife: 1.8,
         color: Math.random() < 0.5 ? '#ffd23d' : '#ff7b2f', size: 3 + Math.random() * 3,
+      });
+    }
+    if (Math.random() < dt * 10) {
+      world.particles.push({
+        x: s.x + (Math.random() - 0.5) * 16, y: s.y - 52,
+        vx: (Math.random() - 0.5) * 10, vy: -64 - Math.random() * 22,
+        life: 1.8 + Math.random() * 0.8, maxLife: 2.6,
+        color: '#9aa0a8', size: 7 + Math.random() * 5, smoke: true,
       });
     }
   }
