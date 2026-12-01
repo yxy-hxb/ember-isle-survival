@@ -89,6 +89,20 @@ function drawIsland(ctx, sky) {
   }
 }
 
+/** Pass 2b — cloud shadows: great soft shapes drifting over the grass, so a
+ *  still day still moves. They fade out as the dark comes down. */
+function drawCloudShadows(ctx, sky, tick) {
+  if (sky.darkness > 0.5) return;
+  ctx.fillStyle = `rgba(18,38,28,${0.10 * (1 - sky.darkness)})`;
+  for (let i = 0; i < 5; i++) {
+    const cx = ((i * 613 + tick * 14) % (CONFIG.worldW + 500)) - 250;
+    const cy = 180 + ((i * 389) % (CONFIG.worldH - 360));
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 240 + (i % 3) * 70, 90 + (i % 2) * 40, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 /** Pass 3 — decoration: the freshwater pond, wildflowers, beach palms. */
 function drawDecorations(ctx, world, sky) {
   // Freshwater pond.
@@ -98,6 +112,15 @@ function drawDecorations(ctx, world, sky) {
     ctx.strokeStyle = `rgba(255,255,255,${0.25 - sky.darkness * 0.15})`;
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.ellipse(world.pond.x, world.pond.y, world.pond.rx * 0.7, world.pond.ry * 0.6, 0, 0.2 * Math.PI, 0.8 * Math.PI); ctx.stroke();
+    // Ripples: slow rings spreading from the pond's heart, fish moving below.
+    for (let i = 0; i < 3; i++) {
+      const f = ((performance.now() / 2600 + i / 3) % 1);
+      ctx.strokeStyle = `rgba(255,255,255,${0.26 * (1 - f) * (1 - sky.darkness * 0.6)})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(world.pond.x, world.pond.y, world.pond.rx * (0.2 + f * 0.62), world.pond.ry * (0.2 + f * 0.62), 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
   }
   // Wildflowers.
   for (const f of world.flowers || []) {
@@ -130,6 +153,7 @@ export function drawWorld(ctx, world, cam, time, tick) {
   ctx.save();
   ctx.translate(-cam.x, -cam.y);
   drawIsland(ctx, sky);
+  drawCloudShadows(ctx, sky, tick);
   drawDecorations(ctx, world, sky);
   drawStructures(ctx, world, sky);
   drawResources(ctx, world, tick, sky);
@@ -544,10 +568,12 @@ function drawInventoryBar(ctx, game) {
     ['🪨', 'STONE', inv.stone, '#9aa0a8'],
     ['🫐', 'BERRIES', inv.berries, '#e23b4e'],
     ['🐟', 'FISH', inv.fish || 0, '#7ec8f2'],
+    ['🥩', 'MEAT', inv.meat || 0, '#ff9a7a'],
     ['🌿', 'HERBS', inv.herbs || 0, '#8fe388'],
     ['🦴', 'PELTS', inv.pelts || 0, '#c9a25e'],
     ['🍲', 'MEALS', inv.meals, '#ffb347'],
     ['🐠', 'GRILLED', inv.grilled || 0, '#ffd23d'],
+    ['🍖', 'ROAST', inv.roast || 0, '#ffb27a'],
     ['🪓', 'AXE', p.axe ? 1 : 0, '#c9a25e'],
     ['🔱', 'SPEAR', p.spear ? 1 : 0, '#7ec8f2'],
   ];
@@ -644,14 +670,21 @@ function drawBuildMenu(ctx, game) {
 /** Rain streaks across the whole screen while a squall passes. */
 export function drawRain(ctx, weather) {
   if (!weather.raining) return;
-  ctx.strokeStyle = 'rgba(180,210,255,0.45)';
-  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = weather.storm ? 'rgba(190,215,255,0.6)' : 'rgba(180,210,255,0.45)';
+  ctx.lineWidth = weather.storm ? 2 : 1.5;
   ctx.beginPath();
   for (const d of weather.drops) {
     ctx.moveTo(d.x, d.y);
     ctx.lineTo(d.x - 6, d.y + 16);
   }
   ctx.stroke();
+}
+
+/** A lightning flash: for an instant the whole isle is lit bone-white. */
+export function drawLightning(ctx, weather) {
+  if (!weather || weather.flash <= 0) return;
+  ctx.fillStyle = `rgba(240,246,255,${weather.flash * 0.55})`;
+  ctx.fillRect(0, 0, CONFIG.viewW, CONFIG.viewH);
 }
 
 function drawToasts(ctx, game) {
@@ -668,6 +701,61 @@ function drawToasts(ctx, game) {
     ty += 38;
   }
   ctx.globalAlpha = 1;
+}
+
+// ---------- scoring ----------
+
+/** One number for the whole run: days, deeds and quests, weighted. */
+export function scoreFor(game) {
+  const s = game.stats;
+  return game.day * 100
+    + (s.wolvesDriven || 0) * 25
+    + (s.hunted || 0) * 40
+    + (s.built || 0) * 15
+    + (s.cooked || 0) * 10
+    + (s.fished || 0) * 10
+    + (s.gathered || 0) * 2
+    + game.quests.done.length * 40;
+}
+
+/** The title a score earns, from driftwood to legend. */
+export function rankFor(score) {
+  if (score >= 1200) return 'ISLE LEGEND';
+  if (score >= 800) return 'ISLE MASTER';
+  if (score >= 500) return 'SEASONED SURVIVOR';
+  if (score >= 250) return 'CASTAWAY';
+  return 'DRIFTWOOD';
+}
+
+/** A gold arrow bouncing over the current quest's target, so the first
+ *  minute teaches itself: the nearest tree, then the nearest deer. */
+export function drawQuestArrow(ctx, game) {
+  if (game.state !== 'playing' || !game.quests) return;
+  const quest = currentQuest(game.quests);
+  if (!quest) return;
+  let target = null;
+  let best = Infinity;
+  if (quest.id === 'gather') {
+    for (const t of game.world.trees) {
+      if (t.hp <= 0) continue;
+      const d = Math.hypot(t.x - game.player.x, t.y - game.player.y);
+      if (d < best) { best = d; target = t; }
+    }
+  } else if (quest.id === 'hunt' && game.wildlife) {
+    for (const d of game.wildlife.deer) {
+      const dist = Math.hypot(d.x - game.player.x, d.y - game.player.y);
+      if (dist < best) { best = dist; target = d; }
+    }
+  }
+  if (!target) return;
+  const sx = target.x - game.cam.x;
+  const sy = target.y - game.cam.y;
+  if (sx < -40 || sx > CONFIG.viewW + 40 || sy < -40 || sy > CONFIG.viewH + 40) return;
+  const bounce = Math.sin(performance.now() / 240) * 6;
+  ctx.fillStyle = '#ffd23d';
+  ctx.font = 'bold 26px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('▼', sx, sy - 62 + bounce);
 }
 
 // ---------- screens ----------
@@ -687,8 +775,8 @@ export function drawTitle(ctx, game) {
   const lines = [
     'Gather wood, stone and berries by day. Fish the pond with a rod, pick healing herbs —',
     'build a campfire before dark, its light is the only thing the wolves fear.',
-    'Craft an axe and a spear at a workbench, cook meals at the fire, wear a fur cloak',
-    'made from wolf pelts. Light the signal fire on Day 3 to escape. Survive as long as you can.',
+    'Craft an axe and a spear at a workbench, hunt deer for roast venison, cook at the fire,',
+    'wear a fur cloak made from wolf pelts. Light the signal fire on Day 3 to escape.',
   ];
   lines.forEach((l, i) => ctx.fillText(l, CONFIG.viewW / 2, 306 + i * 26));
   // Controls card.
@@ -734,6 +822,9 @@ export function drawGameOver(ctx, game) {
   ctx.font = '19px system-ui, sans-serif';
   ctx.fillStyle = '#ffe9a8';
   ctx.fillText(`Best: ${game.bestDays} day${game.bestDays === 1 ? '' : 's'}  ·  Wolves driven off: ${game.stats.wolvesDriven}  ·  Built: ${game.stats.built}`, CONFIG.viewW / 2, 360);
+  ctx.font = 'bold 21px system-ui, sans-serif';
+  ctx.fillStyle = '#ffd23d';
+  ctx.fillText(`SCORE ${scoreFor(game)} — ${rankFor(scoreFor(game))}`, CONFIG.viewW / 2, 398);
   const pulse = 0.75 + Math.sin(performance.now() / 280) * 0.25;
   ctx.globalAlpha = pulse;
   ctx.fillStyle = '#ffb347';
@@ -756,6 +847,9 @@ export function drawVictory(ctx, game) {
   ctx.font = '19px system-ui, sans-serif';
   ctx.fillStyle = '#ffe9a8';
   ctx.fillText(`You escaped after ${game.day} day${game.day === 1 ? '' : 's'}  ·  Wolves driven off: ${game.stats.wolvesDriven}  ·  Built: ${game.stats.built}  ·  Quests done: ${game.quests.done.length}/${QUEST_CHAIN.length}`, CONFIG.viewW / 2, 360);
+  ctx.font = 'bold 21px system-ui, sans-serif';
+  ctx.fillStyle = '#ffd23d';
+  ctx.fillText(`SCORE ${scoreFor(game)} — ${rankFor(scoreFor(game))}`, CONFIG.viewW / 2, 398);
   const pulse = 0.75 + Math.sin(performance.now() / 280) * 0.25;
   ctx.globalAlpha = pulse;
   ctx.fillStyle = '#ffb347';
