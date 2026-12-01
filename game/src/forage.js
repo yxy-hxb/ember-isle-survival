@@ -1,11 +1,12 @@
 // Ember Isle — foraging. The pond and the undergrowth were decoration; now
 // they feed you. Fish the pond with a rod, pick medicinal herbs that heal on
-// the spot, and skin the wolves you drive off — their pelts become a fur cloak
+// the spot, plant the seeds the berry bushes drop and grow new bushes where
+// you camp, and skin the wolves you drive off — their pelts become a fur cloak
 // that soaks up bites. This file also owns the ambient life: fireflies at
 // night and birds by day, so the isle feels alive even when nothing hunts you.
 // One file, one job: everything you gather beyond wood, stone and berries.
 import { CONFIG } from './config.js';
-import { spawnParticles, addFloater } from './world.js';
+import { spawnParticles, addFloater, isOnLand } from './world.js';
 
 // ---------- fishing ----------
 
@@ -43,6 +44,85 @@ export function tryFish(game) {
   spawnParticles(game.world, sx, sy, '#ffffff', 6, 70);
   addFloater(game.world, p.x, p.y - 34, '+1 FISH', '#7ec8f2');
   return true;
+}
+
+// ---------- berry seeds and the garden ----------
+
+/** Plant a seed at your feet (G): a sprout goes in, and in under a minute
+ *  it is a berry bush of your own, growing where you chose to camp.
+ *  Returns 'planted' / 'no-seed' / 'bad-spot' for the caller. */
+export function plantSeed(game) {
+  const p = game.player;
+  if ((p.inv.seeds || 0) <= 0) return 'no-seed';
+  const x = p.x + p.faceX * 34;
+  const y = p.y + p.faceY * 34;
+  if (!isOnLand(x, y)) return 'bad-spot';
+  const pond = game.world.pond;
+  if (pond) {
+    const dx = (x - pond.x) / pond.rx;
+    const dy = (y - pond.y) / pond.ry;
+    if (dx * dx + dy * dy < 1.1) return 'bad-spot'; // too wet: seeds drown
+  }
+  p.inv.seeds -= 1;
+  if (!game.world.sprouts) game.world.sprouts = [];
+  game.world.sprouts.push({ x, y, age: 0 });
+  game.stats.seedsPlanted = (game.stats.seedsPlanted || 0) + 1;
+  spawnParticles(game.world, x, y, '#8fe388', 8, 60);
+  addFloater(game.world, x, y - 22, 'SEED PLANTED', '#b8f28a');
+  return 'planted';
+}
+
+/** Sprouts grow: at full age a sprout stands up as a berry bush, berries
+ *  and all — the garden pays you back beside your own campfire. */
+export function updateGarden(world, dt) {
+  if (!world.sprouts) world.sprouts = [];
+  for (let i = world.sprouts.length - 1; i >= 0; i--) {
+    const s = world.sprouts[i];
+    s.age += dt;
+    if (s.age >= CONFIG.sproutGrowSec) {
+      world.sprouts.splice(i, 1);
+      world.bushes.push({ x: s.x, y: s.y, hp: 3, size: 0.9 + Math.random() * 0.2, berries: 3 });
+      spawnParticles(world, s.x, s.y - 8, '#8fe388', 10, 70);
+      addFloater(world, s.x, s.y - 28, 'A BERRY BUSH GREW!', '#8fe388');
+    }
+  }
+}
+
+/** Sprouts on the grass: two leaves, then a stem, then the first berries —
+ *  the garden growing in stages you can read at a glance. */
+export function drawSprouts(ctx, world, cam, sky) {
+  for (const s of world.sprouts || []) {
+    const stage = Math.min(1, s.age / CONFIG.sproutGrowSec);
+    ctx.save();
+    ctx.translate(s.x - cam.x, s.y - cam.y);
+    ctx.fillStyle = 'rgba(0,0,0,0.2)';
+    ctx.beginPath(); ctx.ellipse(0, 3, 10 + stage * 6, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+    // The mound of turned earth it grows from.
+    ctx.fillStyle = sky.darkness > 0.3 ? '#4a3826' : '#7a5c38';
+    ctx.beginPath(); ctx.ellipse(0, 2, 9 + stage * 5, 4, 0, 0, Math.PI * 2); ctx.fill();
+    // Stem and leaves, taller and fuller as it grows.
+    const h = 6 + stage * 20;
+    ctx.strokeStyle = sky.darkness > 0.3 ? '#2c5a24' : '#4c8a35';
+    ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, 2); ctx.lineTo(0, -h); ctx.stroke();
+    ctx.fillStyle = sky.darkness > 0.3 ? '#3d7a35' : '#5da244';
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(side * (3 + stage * 4), -h * 0.6, 4 + stage * 4, 2.4 + stage * 2, side * 0.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(side * (2 + stage * 3), -h + 2, 3.4 + stage * 3.4, 2 + stage * 1.8, side * 0.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Nearly grown: the first red berries already show.
+    if (stage > 0.7) {
+      ctx.fillStyle = '#e23b4e';
+      for (const [bx, by] of [[-5, -h * 0.5], [5, -h * 0.72], [0, -h - 2]]) {
+        ctx.beginPath(); ctx.arc(bx, by, 2.6, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
 }
 
 // ---------- medicinal herbs ----------

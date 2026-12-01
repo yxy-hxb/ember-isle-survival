@@ -52,6 +52,10 @@ export function drawMinimap(ctx, game) {
   for (const d of game.wildlife?.deer || []) dot(d.x, d.y, '#d8b988', 2.5);
   // Boars root in dark plum — prey that charges back, so the dot warns you.
   for (const b of game.wildlife?.boars || []) dot(b.x, b.y, '#a34d68', 3);
+  // Your garden grows in pale green — sprouts you planted yourself.
+  for (const s of game.world.sprouts || []) dot(s.x, s.y, '#b8f28a', 2);
+  // The dog, in warm amber — a stray to find, or a friend at your heel.
+  if (game.dog) dot(game.dog.x, game.dog.y, game.dog.tamed ? '#ffb347' : '#e8c890', 3);
   // Wolves hunt in red — an alpha is a bigger red dot.
   for (const w of game.pack.wolves) dot(w.x, w.y, '#ff5a3c', w.alpha ? 5 : 3);
   // You, in the middle of it all: a white dot with a ring.

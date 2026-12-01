@@ -68,16 +68,18 @@ function drawOcean(ctx, sky, tick, cam) {
   }
 }
 
-/** Pass 2 — the island itself: sand ring, grass, and grass tufts. */
-function drawIsland(ctx, sky) {
+/** Pass 2 — the island itself: sand ring, grass, and grass tufts. In autumn
+ *  (from day 4) the grass itself turns to straw-gold under the gold trees. */
+function drawIsland(ctx, sky, world) {
+  const autumn = world && world.season === 'autumn';
   const cx = CONFIG.worldW / 2, cy = CONFIG.worldH / 2;
   const rx = CONFIG.worldW / 2 * 0.94, ry = CONFIG.worldH / 2 * 0.94;
   ctx.fillStyle = lerpColor('#e8cf8f', '#8a7a52', sky.darkness * 0.8);
   ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = lerpColor('#6faf4e', '#2c4a22', sky.darkness * 0.8);
+  ctx.fillStyle = lerpColor(autumn ? '#c2a24e' : '#6faf4e', autumn ? '#5c4c22' : '#2c4a22', sky.darkness * 0.8);
   ctx.beginPath(); ctx.ellipse(cx, cy, rx * 0.88, ry * 0.86, 0, 0, Math.PI * 2); ctx.fill();
   // Grass tufts.
-  ctx.strokeStyle = lerpColor('#4c8a35', '#1e3315', sky.darkness * 0.8);
+  ctx.strokeStyle = lerpColor(autumn ? '#a8873a' : '#4c8a35', autumn ? '#54441c' : '#1e3315', sky.darkness * 0.8);
   ctx.lineWidth = 2;
   for (let i = 0; i < 220; i++) {
     const gx = 200 + ((i * 137.5) % (CONFIG.worldW - 400));
@@ -152,7 +154,7 @@ export function drawWorld(ctx, world, cam, time, tick) {
   drawOcean(ctx, sky, tick, cam);
   ctx.save();
   ctx.translate(-cam.x, -cam.y);
-  drawIsland(ctx, sky);
+  drawIsland(ctx, sky, world);
   drawCloudShadows(ctx, sky, tick);
   drawDecorations(ctx, world, sky);
   drawStructures(ctx, world, sky);
@@ -295,12 +297,14 @@ function drawResources(ctx, world, tick, sky) {
     // A fresh chop shakes the whole tree — the hit reads instantly.
     const shake = (t.shakeT || 0) > 0 ? Math.sin(t.shakeT * 40) * 5 * t.shakeT : 0;
     const sway = Math.sin(tick * 1.4 + t.sway) * 3 + shake;
+    // Autumn crowns: from day 4 every canopy burns amber and rust.
+    const autumn = world.season === 'autumn';
     ctx.save(); ctx.translate(t.x, t.y);
     ctx.fillStyle = lerpColor('#7a4a21', '#3a2210', sky.darkness * 0.7);
     ctx.fillRect(-4, -6, 8, 26);
-    ctx.fillStyle = lerpColor('#2f7a33', '#143d17', sky.darkness * 0.7);
+    ctx.fillStyle = lerpColor(autumn ? '#c96a2e' : '#2f7a33', autumn ? '#5c2c10' : '#143d17', sky.darkness * 0.7);
     ctx.beginPath(); ctx.arc(sway, -34 * t.size, 26 * t.size, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = lerpColor('#3f9a44', '#1c5220', sky.darkness * 0.7);
+    ctx.fillStyle = lerpColor(autumn ? '#e2a63b' : '#3f9a44', autumn ? '#6e4c14' : '#1c5220', sky.darkness * 0.7);
     ctx.beginPath(); ctx.arc(sway - 12, -24 * t.size, 18 * t.size, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.arc(sway + 12, -26 * t.size, 18 * t.size, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
@@ -567,6 +571,7 @@ function drawInventoryBar(ctx, game) {
     ['🪵', 'WOOD', inv.wood, '#8a5a2b'],
     ['🪨', 'STONE', inv.stone, '#9aa0a8'],
     ['🫐', 'BERRIES', inv.berries, '#e23b4e'],
+    ['🌱', 'SEEDS', inv.seeds || 0, '#b8f28a'],
     ['🐟', 'FISH', inv.fish || 0, '#7ec8f2'],
     ['🌟', 'GOLD', inv.golden || 0, '#ffd23d'],
     ['🥩', 'MEAT', inv.meat || 0, '#ff9a7a'],
@@ -580,8 +585,8 @@ function drawInventoryBar(ctx, game) {
     ['🪓', 'AXE', p.axe ? 1 : 0, '#c9a25e'],
     ['🔱', 'SPEAR', p.spear ? 1 : 0, '#7ec8f2'],
   ];
-  const bw = 68, gap = 4;
-  // Left-aligned: with fifteen slots a centred bar would run under the
+  const bw = 64, gap = 4;
+  // Left-aligned: with sixteen slots a centred bar would run under the
   // minimap in the corner, so the bar starts at the screen's edge instead.
   let ix = 12;
   const iy = CONFIG.viewH - 58;
@@ -605,11 +610,11 @@ function drawInventoryBar(ctx, game) {
 function drawControlsHint(ctx) {
   ctx.font = '13px system-ui, sans-serif';
   ctx.fillStyle = 'rgba(10,16,10,0.55)';
-  ctx.beginPath(); ctx.roundRect(12, 80, 300, 46, 12); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(12, 80, 356, 46, 12); ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,0.9)';
   ctx.textAlign = 'left';
   ctx.fillText('WASD move · E gather / fish · B build', 22, 96);
-  ctx.fillText('Space swing · C cook · Q eat · H herb', 22, 116);
+  ctx.fillText('Space swing · C cook · Q eat · H herb · F feed dog · G plant', 22, 116);
 }
 
 /** Low health: the screen itself bleeds red so the danger reads instantly. */
@@ -761,6 +766,8 @@ export function scoreFor(game) {
     + (s.wolvesDriven || 0) * 25
     + (s.hunted || 0) * 40
     + (s.boarhunted || 0) * 50
+    + (s.dogTamed || 0) * 60
+    + (s.seedsPlanted || 0) * 10
     + (s.golden || 0) * 30
     + (s.built || 0) * 15
     + (s.cooked || 0) * 10
@@ -802,6 +809,8 @@ export function drawQuestArrow(ctx, game) {
       const dist = Math.hypot(b.x - game.player.x, b.y - game.player.y);
       if (dist < best) { best = dist; target = b; }
     }
+  } else if (quest.id === 'dog' && game.dog && !game.dog.tamed) {
+    target = game.dog; // the stray itself, wherever it is wandering
   }
   if (!target) return;
   const sx = target.x - game.cam.x;
@@ -830,18 +839,19 @@ export function drawTitle(ctx, game) {
   ctx.fillStyle = '#e8f0dc';
   const lines = [
     'Gather wood, stone and berries by day. Fish the pond — a golden fish hides in it — pick herbs,',
-    'build a campfire before dark, its light is the only thing the wolves fear.',
-    'Craft an axe and a spear at a workbench, hunt deer and the charging boars, cook at the fire,',
-    'wear a fur cloak made from wolf pelts. Light the signal fire on Day 3 to escape.',
+    'plant the seeds the bushes drop (G) and grow a garden by your camp. A stray dog wanders the isle:',
+    'feed it meat (F) and it follows you, barks the wolves off, and digs up what the isle buried.',
+    'Hunt deer and charging boars, wear a fur cloak. On Day 4 the isle turns to autumn —',
+    'light the signal fire on Day 3 to escape. Survive as long as you can.',
   ];
-  lines.forEach((l, i) => ctx.fillText(l, CONFIG.viewW / 2, 306 + i * 26));
+  lines.forEach((l, i) => ctx.fillText(l, CONFIG.viewW / 2, 290 + i * 25));
   // Controls card.
   ctx.fillStyle = 'rgba(10,16,10,0.78)';
   ctx.beginPath(); ctx.roundRect(CONFIG.viewW / 2 - 330, 408, 660, 92, 14); ctx.fill();
   ctx.fillStyle = '#fff';
   ctx.font = 'bold 16px system-ui, sans-serif';
   ctx.fillText('WASD / Arrows — move      E or Click — gather / fish      B — build & craft', CONFIG.viewW / 2, 440);
-  ctx.fillText('Space — swing torch / spear      C — cook      Q — eat      H — use herb      P — pause', CONFIG.viewW / 2, 472);
+  ctx.fillText('Space swing · C cook · Q eat · H herb · F feed dog · G plant · P pause', CONFIG.viewW / 2, 472);
   const pulse = 0.75 + Math.sin(performance.now() / 280) * 0.25;
   ctx.globalAlpha = pulse;
   ctx.fillStyle = '#ffb347';
