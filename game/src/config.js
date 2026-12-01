@@ -45,6 +45,7 @@ export const CONFIG = {
   spikeCost: { wood: 4 },
   signalCost: { wood: 10, stone: 6 }, // the escape: light it on day 3+
   rodCost: { wood: 3, stone: 2 }, // crafted at the workbench
+  trapCost: { wood: 5, stone: 2 }, // built at the pond: it fishes while you work
   cloakCost: { pelts: 2 }, // crafted at the workbench, from wolf pelts
   mealCost: { berries: 2 }, // cooked at a campfire
   fishCatchCooldownSec: 1.2, // a cast takes a moment; the pond is not a buffet
@@ -80,6 +81,12 @@ export const CONFIG = {
   goldenFishChance: 0.12, // one cast in eight or so hooks the pond's golden fish
   goldenFood: 80, // the golden fish: the richest meal on the isle
   goldenHeal: 30, // and the strongest heal — a catch worth framing
+  palmNuts: 2, // every beach palm carries two coconuts, renewed each dawn
+  coconutFood: 34, // a coconut: food and drink in one shell
+  coconutHeal: 8, // its milk steadies you a little, too
+  trapCatchSec: 40, // a set fish trap lands a fish this often, left alone
+  trapMaxFish: 2, // and holds at most two before it must be emptied (E)
+  trapShallows: 1.35, // a trap fishes only inside this pond-ellipse factor
   crabCount: 5, // red crabs scuttling the sand ring, replaced as they are caught
   crabCatchRange: 72, // close enough to grab: press E and the crab is yours
   crabFleeRadius: 105, // a crab sidesteps away from anything this close

@@ -1,6 +1,6 @@
 // Ember Isle — foraging. The pond and the undergrowth were decoration; now
-// they feed you. Fish the pond with a rod, pick medicinal herbs that heal on
-// the spot, plant the seeds the berry bushes drop and grow new bushes where
+// they feed you. Fish the pond with a rod, set a trap in its shallows and
+// let it fish while you work, pick medicinal herbs that heal on the spot, plant the seeds the berry bushes drop and grow new bushes where
 // you camp, and skin the wolves you drive off — their pelts become a fur cloak
 // that soaks up bites. This file also owns the ambient life: fireflies at
 // night, birds by day, and butterflies over the flowers, so the isle feels
@@ -45,6 +45,104 @@ export function tryFish(game) {
   spawnParticles(game.world, sx, sy, '#ffffff', 6, 70);
   addFloater(game.world, p.x, p.y - 34, '+1 FISH', '#7ec8f2');
   return true;
+}
+
+// ---------- fish traps: the pond fishes while you work ----------
+
+/** Does this trap stand in the pond's shallows? Only wet traps fish —
+ *  a trap on dry grass is just a basket, and the game says so when set. */
+export function trapInShallows(world, trap) {
+  const pond = world.pond;
+  if (!pond) return false;
+  const dx = (trap.x - pond.x) / pond.rx;
+  const dy = (trap.y - pond.y) / pond.ry;
+  return Math.sqrt(dx * dx + dy * dy) < CONFIG.trapShallows;
+}
+
+/** The nearest set trap within reach, full or empty. */
+export function nearestTrap(world, x, y, maxDist) {
+  let best = null;
+  let bestD = maxDist;
+  for (const t of world.traps || []) {
+    const d = Math.hypot(t.x - x, t.y - y);
+    if (d < bestD) { bestD = d; best = t; }
+  }
+  return best;
+}
+
+/** Traps tick: a wet trap lands a fish every so often, up to its hold,
+ *  whether or not anyone is watching. The catch counts when it lands —
+ *  patience is the deed, emptying the trap is just the errand. */
+export function updateTraps(game, dt) {
+  for (const trap of game.world.traps || []) {
+    if (!trapInShallows(game.world, trap)) continue;
+    trap.timer = (trap.timer || 0) + dt;
+    while (trap.timer >= CONFIG.trapCatchSec && trap.fish < CONFIG.trapMaxFish) {
+      trap.timer -= CONFIG.trapCatchSec;
+      trap.fish += 1;
+      game.stats.trapFish = (game.stats.trapFish || 0) + 1;
+      spawnParticles(game.world, trap.x, trap.y, '#7ec8f2', 6, 70);
+    }
+    if (trap.fish >= CONFIG.trapMaxFish) trap.timer = 0;
+  }
+}
+
+/** Empty a trap into the player's pack (E beside it). Returns the catch. */
+export function collectTrap(game, trap) {
+  const n = trap.fish || 0;
+  if (n <= 0) return 0;
+  trap.fish = 0;
+  trap.timer = 0;
+  game.player.inv.fish = (game.player.inv.fish || 0) + n;
+  addFloater(game.world, trap.x, trap.y - 30, `+${n} FISH — the trap provides!`, '#7ec8f2');
+  spawnParticles(game.world, trap.x, trap.y, '#7ec8f2', 10, 90);
+  return n;
+}
+
+/** A woven trap in the shallows: slatted basket, a cork float, and —
+ *  the whole point — a bubble over it once the catch is waiting. */
+export function drawTraps(ctx, world, cam, sky, tick) {
+  for (const trap of world.traps || []) {
+    const sx = trap.x - cam.x;
+    const sy = trap.y - cam.y;
+    if (sx < -60 || sx > CONFIG.viewW + 60 || sy < -60 || sy > CONFIG.viewH + 60) continue;
+    ctx.save();
+    ctx.translate(sx, sy);
+    // The waterline shadow it sits in.
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.beginPath(); ctx.ellipse(0, 6, 24, 7, 0, 0, Math.PI * 2); ctx.fill();
+    // The basket: a woven cone of slats, sunk to its rim.
+    ctx.fillStyle = sky.darkness > 0.3 ? '#5a4020' : '#8a6a3a';
+    ctx.beginPath();
+    ctx.moveTo(-20, -2); ctx.lineTo(20, -2); ctx.lineTo(13, 12); ctx.lineTo(-13, 12);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = sky.darkness > 0.3 ? '#3a2812' : '#6a4d22';
+    ctx.lineWidth = 1.6;
+    for (const lx of [-12, -6, 0, 6, 12]) {
+      ctx.beginPath(); ctx.moveTo(lx * 1.25, -2); ctx.lineTo(lx, 12); ctx.stroke();
+    }
+    ctx.beginPath(); ctx.moveTo(-20, 4); ctx.lineTo(20, 4); ctx.stroke();
+    // The cork float bobs beside it, so the trap reads from a distance.
+    const bob = Math.sin(tick * 2.4 + trap.x) * 2;
+    ctx.fillStyle = '#e8dcc0';
+    ctx.beginPath(); ctx.arc(26, -2 + bob, 4.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e23b4e';
+    ctx.beginPath(); ctx.arc(26, -3.5 + bob, 4.5, Math.PI, Math.PI * 2); ctx.fill();
+    // The catch, announced: a fish bubble that pulses until collected.
+    if ((trap.fish || 0) > 0) {
+      const pulse = 1 + Math.sin(tick * 4) * 0.08;
+      ctx.save();
+      ctx.translate(0, -30);
+      ctx.scale(pulse, pulse);
+      ctx.fillStyle = 'rgba(10,16,10,0.72)';
+      ctx.beginPath(); ctx.roundRect(-21, -13, 42, 24, 12); ctx.fill();
+      ctx.font = '14px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`🐟×${trap.fish}`, 0, 4);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
 }
 
 // ---------- berry seeds and the garden ----------

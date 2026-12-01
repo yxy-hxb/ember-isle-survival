@@ -1,5 +1,5 @@
 // Ember Isle — quests. A shipwrecked survivor needs more than "survive": a chain
-// of fourteen goals turns gathering into a plan and gives the game an ending —
+// of sixteen goals turns gathering into a plan and gives the game an ending —
 // light the signal fire and escape. Each step also shows its live progress, so
 // the next goal is always visible at a glance. One file, one job: the quest
 // chain, its progress, and what completing a step earns.
@@ -14,7 +14,9 @@ export const QUEST_CHAIN = [
   { id: 'spear', title: 'Craft a spear', hint: 'B, then 6 — at the workbench' },
   { id: 'hunt', title: 'Hunt a deer', hint: 'Spear a deer — it bolts, so corner it' },
   { id: 'cook', title: 'Cook a meal at the fire', hint: 'Grill a fish, roast meat, or cook berries (C)' },
+  { id: 'trap', title: 'Set a fish trap', hint: 'B, then T — set it in the pond shallows, it fishes for you' },
   { id: 'crab', title: 'Catch a crab', hint: 'On the beach — run it down, press E up close' },
+  { id: 'coconut', title: 'Crack a coconut', hint: 'Shake a beach palm (E) — a nut drops, eat it with Q' },
   { id: 'boarhunt', title: 'Hunt a wild boar', hint: 'It charges — sidestep the rush, then spear it' },
   { id: 'feast', title: 'Cook a meat feast', hint: 'Roast venison or pork at the fire (C)' },
   { id: 'dog', title: 'Befriend the stray dog', hint: 'Feed it raw meat or pork — stand close, press F' },
@@ -56,7 +58,14 @@ export function questProgress(log, game) {
       : '0 / 1 workbench';
   }
   if (quest.id === 'cook') return `${Math.min(1, game.stats.cooked)} / 1 meal cooked`;
+  if (quest.id === 'trap') {
+    if (game.world.traps && game.world.traps.length > 0) {
+      return (game.stats.trapFish || 0) > 0 ? 'the trap is fishing for you ✓' : 'set — the fish come with time';
+    }
+    return '0 / 1 fish trap';
+  }
   if (quest.id === 'crab') return `${Math.min(1, game.stats.crabsCaught || 0)} / 1 crab caught`;
+  if (quest.id === 'coconut') return `${Math.min(1, game.stats.coconuts || 0)} / 1 coconut shaken down`;
   if (quest.id === 'spear') return p.spear ? 'spear crafted ✓' : '0 / 1 spear';
   if (quest.id === 'hunt') return `${Math.min(1, game.stats.hunted || 0)} / 1 deer hunted`;
   if (quest.id === 'boarhunt') return `${Math.min(1, game.stats.boarhunted || 0)} / 1 boar hunted`;
@@ -88,7 +97,9 @@ export function updateQuests(log, game) {
     else if (quest.id === 'defend') done = game.stats.wolvesDriven > 0;
     else if (quest.id === 'workbench') done = game.world.workbenches.length > 0 && p.axe;
     else if (quest.id === 'cook') done = game.stats.cooked > 0;
+    else if (quest.id === 'trap') done = !!(game.world.traps && game.world.traps.length > 0);
     else if (quest.id === 'crab') done = (game.stats.crabsCaught || 0) > 0;
+    else if (quest.id === 'coconut') done = (game.stats.coconuts || 0) > 0;
     else if (quest.id === 'spear') done = p.spear === true;
     else if (quest.id === 'hunt') done = (game.stats.hunted || 0) > 0;
     else if (quest.id === 'boarhunt') done = (game.stats.boarhunted || 0) > 0;

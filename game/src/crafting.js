@@ -19,6 +19,7 @@ export const RECIPES = [
   { id: 'signal', name: 'SIGNAL FIRE', desc: 'Light it on Day 3+ to escape', cost: CONFIG.signalCost, needs: 'day3' },
   { id: 'rod', name: 'FISHING ROD', desc: 'Fish the pond (E by the water)', cost: CONFIG.rodCost, needs: 'workbench' },
   { id: 'cloak', name: 'FUR CLOAK', desc: 'Wolf pelts — bites hurt less', cost: CONFIG.cloakCost, needs: 'workbench' },
+  { id: 'trap', name: 'FISH TRAP', desc: 'Set in the pond shallows — it fishes while you work', cost: CONFIG.trapCost, needs: 'workbench' },
 ];
 
 /** Can this recipe be crafted right now? Returns a reason when it cannot. */
@@ -30,6 +31,7 @@ export function craftableReason(recipe, inv, world, day) {
   if (recipe.id === 'spear' && inv.spear) return 'You already carry a spear.';
   if (recipe.id === 'rod' && inv.rod) return 'You already carry a fishing rod.';
   if (recipe.id === 'cloak' && inv.cloak) return 'You already wear a fur cloak.';
+  if (recipe.id === 'trap' && (world.traps || []).length >= 3) return 'Three fish traps is plenty — the pond has given enough rope.';
   if (!canAfford(inv, recipe.cost)) return `Needs ${Object.entries(recipe.cost).map(([k, v]) => `${v} ${k}`).join(' + ')}.`;
   return null;
 }
@@ -85,7 +87,7 @@ export function cookMealAtFire(player, world) {
 
 /** Eat the best food you carry: the golden fish first — the richest catch on
  *  the isle — then roast venison, roast pork, a crab cake, grilled fish,
- *  a meal, a berry. */
+ *  a meal, a coconut, a berry. */
 export function eatBestFood(player) {
   if ((player.inv.golden || 0) > 0) {
     player.inv.golden -= 1;
@@ -122,6 +124,12 @@ export function eatBestFood(player) {
     player.hunger = Math.min(CONFIG.hungerMax, player.hunger + CONFIG.mealFood);
     player.health = Math.min(CONFIG.healthMax, player.health + CONFIG.mealHeal);
     return { kind: 'meal', food: CONFIG.mealFood };
+  }
+  if ((player.inv.coconut || 0) > 0) {
+    player.inv.coconut -= 1;
+    player.hunger = Math.min(CONFIG.hungerMax, player.hunger + CONFIG.coconutFood);
+    player.health = Math.min(CONFIG.healthMax, player.health + CONFIG.coconutHeal);
+    return { kind: 'coconut', food: CONFIG.coconutFood };
   }
   if (player.inv.berries > 0) {
     player.inv.berries -= 1;
