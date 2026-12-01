@@ -11,7 +11,9 @@ herd and the charging wild boars with a spear, befriend the stray dog with a
 gift of meat — it follows you, barks the wolves off and digs up buried finds —
 build a campfire before dark — its light is the only thing the wolves fear —
 craft an axe and a spear at a workbench, cook meals at the fire, wear a fur
-cloak sewn from wolf pelts, watch the isle turn to autumn on Day 4, and light
+cloak sewn from wolf pelts, chase crabs down the beach, pry open the supply
+crates the tide leaves at dawn, survive the nights a blood moon rises, watch
+the isle turn to autumn on Day 4, and light
 the signal fire on Day 3 to escape. A complete survival game
 in vanilla JS canvas 2D, all art drawn in code, no network requests, no build step.
 
@@ -23,12 +25,12 @@ http://localhost:8083) and click or press Enter to start.
 | Input | Action |
 | --- | --- |
 | WASD / Arrow keys | Move |
-| E or mouse click | Gather nearby wood / stone / berries / herbs — or fish at the pond with a rod |
+| E or mouse click | Gather nearby wood / stone / berries / herbs — fish at the pond with a rod, catch a crab up close, or open a washed-up crate |
 | B, then 1–9, 0 | Build & craft menu (campfire, shelter, torch, workbench, axe, spear, spikes, signal fire, fishing rod, fur cloak) |
 | Click the ground | Place the chosen building |
 | Space | Swing torch / spear (drives wolves off, hunts deer and boars) |
-| C | Cook at a campfire: grill a fish, roast venison or pork, or 2 berries into a meal |
-| Q | Eat the best food you carry (golden fish, roast venison, roast pork, grilled fish, meal, berry) |
+| C | Cook at a campfire: grill a fish, roast venison or pork, grill a crab into a cake, or 2 berries into a meal |
+| Q | Eat the best food you carry (golden fish, roast venison, roast pork, crab cake, grilled fish, meal, berry) |
 | H | Chew a medicinal herb raw (+18 health, no fire needed) |
 | F | Feed the stray dog raw meat or pork — befriend it, and it guards you |
 | G | Plant a berry seed — grow a berry bush of your own where you camp |
@@ -51,6 +53,11 @@ http://localhost:8083) and click or press Enter to start.
   than a wolf bite (the fur cloak does not soften it). Sidestep the rush,
   spear it twice, and its pork drops on the grass — roasted at the campfire
   it is nearly as fine as venison (+58 hunger, +18 health).
+- **Crabs**: the beach is alive too. Crabs scuttle sideways along the sand
+  ring all day, waving their claws — far too quick to spear, but corner one
+  and press E up close and it is caught by hand. At night they bury
+  themselves in the sand and cannot be caught. Grilled at the campfire, a
+  crab becomes a crab cake (+55 hunger, +16 health).
 - **Fishing**: the pond is a resource, not decoration. Craft a fishing rod at
   the workbench (B, then 9), stand at the water's edge and press E — a caught
   fish grills at the campfire into a fine meal (+50 hunger, +15 health). And
@@ -73,6 +80,15 @@ http://localhost:8083) and click or press Enter to start.
   regrows and every herb plant grows back, so rain is a risk and a gift at once.
   From Day 3 some squalls turn into **thunderstorms**: heavier rain, and
   lightning that splits the sky and lights the whole isle for an instant.
+  When a squall blows itself out, a **rainbow** stands over the isle for a
+  while — the storm's apology.
+- **Island events**: the isle has moods of its own. Most dawns the tide
+  leaves a **supply crate** on the beach — driftwood, stone, and one gift
+  from the sea (berries, a fish, or herbs); press E to pry it open. And
+  from Day 3, some dusks raise a **blood moon**: the moon burns red, the
+  pack comes two wolves stronger and faster, and every wolf that falls
+  drops a second pelt, guaranteed — the most dangerous night on the isle
+  is also the richest.
 - **The dog**: you are not the only castaway. A stray dog wanders the
   clearings, hungry and wary — it drifts back from a stranger, but a gift of
   raw meat or pork (hunt first, stand close, press F) wins it for good. From
@@ -89,17 +105,19 @@ http://localhost:8083) and click or press Enter to start.
   drift and sway to the ground. The longer you survive, the more the isle
   itself changes around you.
 - **Scoring**: every run is scored — days survived, wolves driven off, deer
-  and boars hunted, a dog befriended, seeds planted, golden fish caught, things
+  and boars hunted, crabs caught, crates opened, a dog befriended, seeds
+  planted, golden fish caught, things
   built and cooked, quests finished — and the end screens award a rank from
   DRIFTWOOD to ISLE LEGEND.
 - **Dawn**: survive the night and the day counter ticks up. Rest near a shelter
   to slowly heal. Starving drains health, so keep eating berries.
-- **Quests**: a twelve-step chain (gather → campfire → drive off a wolf →
-  workbench + axe → spear → hunt a deer → cook a meal → hunt a boar → cook a
+- **Quests**: a thirteen-step chain (gather → campfire → drive off a wolf →
+  workbench + axe → spear → hunt a deer → cook a meal → catch a crab → hunt
+  a boar → cook a
   meat feast → befriend the stray dog → fur cloak → signal fire) turns
   gathering into a plan, and each step shows its live progress and steadies
   you (+10 health). A gold arrow over the current target — tree, deer, boar,
-  or the stray dog itself — teaches the first minute by itself.
+  crab, or the stray dog itself — teaches the first minute by itself.
 - **Escape**: build the signal fire on Day 3 or later and light it — rescue is
   coming, and the game is won.
 
@@ -120,6 +138,8 @@ http://localhost:8083) and click or press Enter to start.
   the finest cooked food on the isle. Hunt the deer first: a spear, a cornered deer.
 - Roast pork: 1 boar pork at a campfire (C) — +58 hunger and +18 health.
   Hunt the boar first: dodge the charge, then two spear thrusts.
+- Grilled crab cake: 1 crab at a campfire (C) — +55 hunger and +16 health.
+  Catch the crab first: run it down on the beach and grab it by hand (E).
 - Golden fish: a rare catch at the pond, eaten raw with Q — +80 hunger and
   +30 health, the richest meal on the isle. No cooking saves it or needs to.
 - Fishing rod: 3 wood + 2 stone (at the workbench) — fish the pond.
@@ -131,16 +151,19 @@ http://localhost:8083) and click or press Enter to start.
 Four real renders of the game (1280×720), in `screenshots/`: the dusk camp
 under attack with the build & craft menu open, a deer bolting past, a boar
 at the camp's edge with its head down winding up a charge, your tamed dog on
-guard at your heel and your own sprouts growing by the camp (the cover), a
-rainy day fishing at the pond with the dog trotting along, the deer herd
+guard at your heel, your own sprouts growing by the camp, a supply crate
+still unopened on the sand and a crab scuttling past it (the cover), a
+rainy day fishing at the pond with the dog trotting along, a crab on the
+pond's shore, the deer herd
 grazing the bank and a boar rooting at the treeline, night defence against
-the alpha and the pack with the dog asleep by the fire under fireflies, and
+the alpha and the pack under a risen blood moon — the moon itself burning
+red — with the dog asleep by the fire under fireflies, and
 the rescue ending — the isle in autumn gold on Day 4 — with its score and
 rank. The
 `?shot=dusk|day|night|won` debug hook stages each scene from live gameplay
 state for the camera (`?shot=title|over` stage the title and game-over
 screens the same way). Open `?autotest=1` in a browser for the scripted
-playtest — it prints 73 PASS lines into `#test-result`.
+playtest — it prints 82 PASS lines into `#test-result`.
 
 ## Structure
 
@@ -156,16 +179,20 @@ playtest — it prints 73 PASS lines into `#test-result`.
 - `game/src/config.js` — every tuning number in one place.
 - `game/src/wolves.js` — wolf spawning, stalking, firelight fear, torch hits.
 - `game/src/crafting.js` — recipes: workbench tools, rod and cloak, cooking, spike traps.
-- `game/src/quests.js` — the twelve-step quest chain, live progress, the escape goal.
+- `game/src/quests.js` — the thirteen-step quest chain, live progress, the escape goal.
 - `game/src/wildlife.js` — the deer herd (grazing, bolting, bedding down,
-  hunting, dropped venison) and the wild boars (rooting, the wind-up, the
-  charge, dropped pork), and how each is drawn.
+  hunting, dropped venison), the wild boars (rooting, the wind-up, the
+  charge, dropped pork), and the beach crabs (sideways scuttling, the zigzag
+  flee, burying at night, caught by hand), and how each is drawn.
 - `game/src/forage.js` — fishing (and the golden fish), medicinal herbs,
   berry seeds and the garden you plant yourself, wolf pelts and the fur
   cloak, plus ambient life: fireflies at night, birds by day.
 - `game/src/companion.js` — the stray dog: feeding it meat to befriend it,
   following, barking wolves off the camp, digging up finds, sleeping by
   the fire — and how it is drawn.
+- `game/src/events.js` — the isle's own surprises: the blood moon (a bigger,
+  faster pack, richer pelts), the supply crates the tide leaves at dawn,
+  and the rainbow that stands after a squall.
 - `game/src/world.js` — island generation, resources, particles, firelight,
   and the seasons: the day count that turns the isle to autumn.
 - `game/src/weather.js` — rain squalls and thunderstorms: dimmed fires,

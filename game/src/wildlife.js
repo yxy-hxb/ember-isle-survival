@@ -1,16 +1,17 @@
 // Ember Isle — wildlife. Wolves are not the only animals on the isle: a small
-// herd of deer grazes the clearings by day and beds down in the dark, and wild
+// herd of deer grazes the clearings by day and beds down in the dark, wild
 // boars root through the woods — prey with a temper, for a boar that is
-// cornered or struck lowers its head, paws the ground, and charges. Deer are
-// prey, not enemies — they bolt from hunters and wolves alike — but a spear
+// cornered or struck lowers its head, paws the ground, and charges — and red
+// crabs scuttle the sand ring, sideways and quick, burying themselves in the
+// sand at night. Deer are prey, not enemies — they bolt from hunters and wolves alike — but a spear
 // brings one down, and its meat roasts at the campfire into the finest meal
 // on the isle. A boar's pork roasts nearly as fine, if you can dodge the
 // charge and land the hits. Hunting closes a second loop beside fishing:
 // the wild feeds you, if you are quick enough to catch it. One file, one
-// job: the deer herd and the boars, their behaviour, their meat, and how
-// each is drawn.
+// job: the deer herd, the boars and the beach crabs — their behaviour,
+// their meat, and how each is drawn.
 import { CONFIG } from './config.js';
-import { isOnLand, spawnParticles, addFloater } from './world.js';
+import { isOnLand, islandRadiusAt, spawnParticles, addFloater } from './world.js';
 
 // ---------- the herd ----------
 
@@ -19,7 +20,9 @@ export function createWildlife() {
   for (let i = 0; i < CONFIG.herdSize; i++) deer.push(spawnDeer(i));
   const boars = [];
   for (let i = 0; i < CONFIG.boarCount; i++) boars.push(spawnBoar());
-  return { deer, boars, respawnTimer: CONFIG.deerRespawnSec, boarRespawnTimer: CONFIG.boarRespawnSec };
+  const crabs = [];
+  for (let i = 0; i < CONFIG.crabCount; i++) crabs.push(spawnCrab());
+  return { deer, boars, crabs, respawnTimer: CONFIG.deerRespawnSec, boarRespawnTimer: CONFIG.boarRespawnSec, crabRespawnTimer: CONFIG.crabRespawnSec };
 }
 
 function spawnDeer(i = 0) {
@@ -132,6 +135,7 @@ export function updateWildlife(wildlife, dt, player, world, pack, isNight, hooks
     }
   }
   updateBoars(wildlife, dt, player, world, isNight, hooks);
+  updateCrabs(wildlife, dt, player, world, isNight);
 }
 
 /** Root, wander, wind up, charge: the whole of a boar's life, per frame.
@@ -313,6 +317,123 @@ export function collectPorks(game) {
     return true;
   });
   return got;
+}
+
+// ---------- the beach crabs ----------
+
+function spawnCrab() {
+  // Crabs own the sand ring: somewhere on the beach, clear of the pond,
+  // where the grass gives up and the shore begins.
+  const cx = CONFIG.worldW / 2, cy = CONFIG.worldH / 2;
+  let x = cx + 880, y = cy + 430;
+  for (let tries = 0; tries < 40; tries++) {
+    const a = Math.random() * Math.PI * 2;
+    const rf = 0.855 + Math.random() * 0.065;
+    const px = cx + Math.cos(a) * rf * (CONFIG.worldW / 2);
+    const py = cy + Math.sin(a) * rf * (CONFIG.worldH / 2);
+    if (!isOnLand(px, py)) continue;
+    x = px; y = py; break;
+  }
+  return {
+    x, y,
+    state: 'scuttle', pause: Math.random() * 2,
+    wanderA: Math.random() * Math.PI * 2,
+    dir: 1, phase: Math.random() * Math.PI * 2, moving: false,
+  };
+}
+
+/** Scuttle, sidestep, bury: the whole of a crab's life, per frame. A crab
+ *  walks sideways along the sand, bursts away — sideways again, zigzagging —
+ *  from anything that closes on it, and at night it digs itself into the
+ *  sand until only its eye stalks show. */
+function updateCrabs(wildlife, dt, player, world, isNight) {
+  if (!wildlife.crabs) wildlife.crabs = [];
+  // A caught crab is replaced after a while, by day: the beach endures.
+  if (!isNight && wildlife.crabs.length < CONFIG.crabCount) {
+    wildlife.crabRespawnTimer -= dt;
+    if (wildlife.crabRespawnTimer <= 0) {
+      wildlife.crabs.push(spawnCrab());
+      wildlife.crabRespawnTimer = CONFIG.crabRespawnSec;
+    }
+  }
+  for (const c of wildlife.crabs) {
+    c.phase += dt * 11; // the scuttle never quite stops
+    c.moving = false;
+    if (isNight) {
+      c.state = 'hide'; // buried in the sand until dawn
+      continue;
+    }
+    if (c.state === 'hide') { c.state = 'scuttle'; c.pause = 0.5; }
+    const pd = Math.hypot(player.x - c.x, player.y - c.y);
+    if (pd < CONFIG.crabFleeRadius) {
+      // Burst away — but a crab runs sideways, so the escape zigzags:
+      // straight off the threat, wobbling hard to either side.
+      c.state = 'flee';
+      const away = Math.atan2(c.y - player.y, c.x - player.x);
+      const zig = Math.sin(c.phase * 1.7) * 0.65;
+      c.x += Math.cos(away + zig) * CONFIG.crabFleeSpeed * dt;
+      c.y += Math.sin(away + zig) * CONFIG.crabFleeSpeed * dt;
+      c.dir = player.x >= c.x ? 1 : -1; // it faces you while it backs away
+      c.moving = true;
+    } else {
+      if (c.state === 'flee') { c.state = 'scuttle'; c.pause = 0.6 + Math.random(); }
+      // Scuttle a little way along the beach, rest, scuttle again.
+      c.pause -= dt;
+      if (c.state === 'scuttle' && c.pause <= 0) {
+        c.state = 'walk';
+        c.pause = 1.2 + Math.random() * 1.6;
+        c.wanderA = Math.random() * Math.PI * 2;
+      } else if (c.state === 'walk') {
+        c.x += Math.cos(c.wanderA) * 42 * dt;
+        c.y += Math.sin(c.wanderA) * 42 * dt;
+        c.dir = Math.cos(c.wanderA) >= 0 ? 1 : -1;
+        c.moving = true;
+        if (c.pause <= 0) { c.state = 'scuttle'; c.pause = 1 + Math.random() * 2.4; }
+      }
+    }
+    // Crabs stay on the sand: never inland past the grass line for long,
+    // never out in the sea, and never in the pond.
+    const r = islandRadiusAt(c.x, c.y);
+    if (r > 0.945) {
+      const a = Math.atan2(c.y - CONFIG.worldH / 2, c.x - CONFIG.worldW / 2);
+      c.x = CONFIG.worldW / 2 + Math.cos(a) * 0.945 * (CONFIG.worldW / 2);
+      c.y = CONFIG.worldH / 2 + Math.sin(a) * 0.945 * (CONFIG.worldH / 2);
+    }
+    if (world.pond) {
+      const px = (c.x - world.pond.x) / world.pond.rx;
+      const py = (c.y - world.pond.y) / world.pond.ry;
+      if (px * px + py * py < 1) {
+        c.x += (c.x >= world.pond.x ? 1 : -1) * 90 * dt;
+        c.y += (c.y >= world.pond.y ? 1 : -1) * 60 * dt;
+      }
+    }
+  }
+}
+
+/** The crab nearest to (x, y) within maxDist, or null. */
+export function nearestCrab(wildlife, x, y, maxDist) {
+  if (!wildlife || !wildlife.crabs) return null;
+  let best = null;
+  let bestD = maxDist;
+  for (const c of wildlife.crabs) {
+    const d = Math.hypot(c.x - x, c.y - y);
+    if (d < bestD) { bestD = d; best = c; }
+  }
+  return best;
+}
+
+/** Grab a crab by hand (E, up close): no weapon, just quicker hands than
+ *  its sideways burst. Returns 'caught', or 'hidden' when the crabs have
+ *  buried themselves for the night. */
+export function catchCrab(game, crab) {
+  if (crab.state === 'hide') return 'hidden';
+  game.wildlife.crabs = game.wildlife.crabs.filter((c) => c !== crab);
+  game.player.inv.crab = (game.player.inv.crab || 0) + 1;
+  game.stats.crabsCaught = (game.stats.crabsCaught || 0) + 1;
+  spawnParticles(game.world, crab.x, crab.y, '#ff9a66', 10, 90);
+  spawnParticles(game.world, crab.x, crab.y, '#e8cf8f', 6, 60);
+  addFloater(game.world, crab.x, crab.y - 26, '+1 CRAB', '#ff9a66');
+  return 'caught';
 }
 
 // ---------- drawing ----------
@@ -543,6 +664,80 @@ export function drawPorks(ctx, world, cam, sky) {
     ctx.beginPath(); ctx.ellipse(-2, -3, 9, 3, -0.4, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#f4ead2';
     ctx.beginPath(); ctx.ellipse(5, 1, 5, 3, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+}
+
+/** Every crab: a wide red shell, two claws up front, eye stalks, and six
+ *  legs that scuttle when it moves — sideways, always sideways. Buried for
+ *  the night it is a sand mound with eyes. The isle's shared creature
+ *  language: a ground shadow, and a body that reads at a glance. */
+export function drawCrabs(ctx, wildlife, cam, sky, tick) {
+  if (!wildlife || !wildlife.crabs) return;
+  for (const c of wildlife.crabs) {
+    ctx.save();
+    ctx.translate(c.x - cam.x, c.y - cam.y);
+    const dark = sky.darkness * 0.55;
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.beginPath(); ctx.ellipse(0, 8, 17, 5, 0, 0, Math.PI * 2); ctx.fill();
+    if (c.state === 'hide') {
+      // Buried: a mound of sand, and two eye stalks watching the dark.
+      ctx.fillStyle = shade('#d9ba7c', dark);
+      ctx.beginPath(); ctx.ellipse(0, 4, 15, 7, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = shade('#b5854d', dark);
+      ctx.lineWidth = 2;
+      for (const s of [-1, 1]) {
+        ctx.beginPath(); ctx.moveTo(s * 5, 0); ctx.lineTo(s * 7, -8); ctx.stroke();
+        ctx.fillStyle = '#2c2118';
+        ctx.beginPath(); ctx.arc(s * 7, -9, 2, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+      continue;
+    }
+    const scuttle = c.moving ? Math.sin(c.phase * 2.4) * 3 : 0;
+    // Legs: three a side, scissoring sideways as it runs.
+    ctx.strokeStyle = shade('#a34a28', dark);
+    ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        const lx = side * (6 + i * 5);
+        const lift = (i % 2 === 0 ? scuttle : -scuttle) * side;
+        ctx.beginPath();
+        ctx.moveTo(lx, 2);
+        ctx.lineTo(lx + side * 8, 5);
+        ctx.lineTo(lx + side * 11 + lift, 9);
+        ctx.stroke();
+      }
+    }
+    // Shell: a wide red dome with a paler rim and speckles.
+    ctx.fillStyle = shade('#d95f33', dark);
+    ctx.beginPath(); ctx.ellipse(0, 0, 17, 11, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = shade('#e8734a', dark);
+    ctx.beginPath(); ctx.ellipse(0, -3, 12, 7, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = shade('#b54a26', dark);
+    for (const [sx, sy] of [[-7, -4], [3, -6], [8, -1]]) {
+      ctx.beginPath(); ctx.arc(sx, sy, 1.7, 0, Math.PI * 2); ctx.fill();
+    }
+    // Claws: two pale-tipped pincers at the front, up and ready.
+    for (const s of [-1, 1]) {
+      const cxp = c.dir * 14 + s * 5;
+      ctx.fillStyle = shade('#e8734a', dark);
+      ctx.beginPath(); ctx.arc(cxp, -6 + (s === 1 ? 3 : 0), 6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = shade('#f4ead2', dark);
+      ctx.beginPath();
+      ctx.moveTo(cxp + c.dir * 3, -10);
+      ctx.lineTo(cxp + c.dir * 7, -13);
+      ctx.lineTo(cxp + c.dir * 5, -7);
+      ctx.closePath(); ctx.fill();
+    }
+    // Eye stalks: two black beads on stalks, facing the way it faces.
+    ctx.strokeStyle = shade('#a34a28', dark);
+    ctx.lineWidth = 2;
+    for (const s of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(c.dir * 6 + s * 3, -8); ctx.lineTo(c.dir * 8 + s * 4, -14); ctx.stroke();
+      ctx.fillStyle = '#241a10';
+      ctx.beginPath(); ctx.arc(c.dir * 8 + s * 4, -15, 2.1, 0, Math.PI * 2); ctx.fill();
+    }
     ctx.restore();
   }
 }

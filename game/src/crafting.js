@@ -1,8 +1,9 @@
 // Ember Isle — crafting. Gathering alone will not save you: wood and stone
 // become tools at a workbench, berries become a cooked meal at a campfire,
 // a caught fish becomes grilled fish, a hunted deer becomes roast venison,
-// a hunted boar becomes roast pork, and two wolf pelts become a fur cloak that
-// soaks up bites. Every craft is a trade: spend one resource to save another.
+// a hunted boar becomes roast pork, a caught crab becomes a grilled crab
+// cake, and two wolf pelts become a fur cloak that soaks up bites. Every
+// craft is a trade: spend one resource to save another.
 // One file, one job: the recipes, what they need, and what they give back.
 import { CONFIG, canAfford, payCost } from './config.js';
 
@@ -53,7 +54,7 @@ export function nearCampfire(world, x, y) {
 }
 
 /** Cook at a campfire: a fish grills first, then venison roasts, then pork,
- *  else berries become a meal. */
+ *  then a crab grills into a cake, else berries become a meal. */
 export function cookMealAtFire(player, world) {
   if (!nearCampfire(world, player.x, player.y)) return 'Cooking needs a campfire — stand by the flames (C).';
   if ((player.inv.fish || 0) > 0) {
@@ -71,6 +72,11 @@ export function cookMealAtFire(player, world) {
     player.inv.porkchop = (player.inv.porkchop || 0) + 1;
     return 'Roast pork ready — press Q to eat it (+58 hunger, +18 health).';
   }
+  if ((player.inv.crab || 0) > 0) {
+    player.inv.crab -= 1;
+    player.inv.crabcake = (player.inv.crabcake || 0) + 1;
+    return 'Grilled crab cake ready — press Q to eat it (+55 hunger, +16 health).';
+  }
   if (!canAfford(player.inv, CONFIG.mealCost)) return 'A cooked meal needs 2 berries — or grill a fish (C) if you caught one.';
   payCost(player.inv, CONFIG.mealCost);
   player.inv.meals += 1;
@@ -78,7 +84,8 @@ export function cookMealAtFire(player, world) {
 }
 
 /** Eat the best food you carry: the golden fish first — the richest catch on
- *  the isle — then roast venison, roast pork, grilled fish, a meal, a berry. */
+ *  the isle — then roast venison, roast pork, a crab cake, grilled fish,
+ *  a meal, a berry. */
 export function eatBestFood(player) {
   if ((player.inv.golden || 0) > 0) {
     player.inv.golden -= 1;
@@ -97,6 +104,12 @@ export function eatBestFood(player) {
     player.hunger = Math.min(CONFIG.hungerMax, player.hunger + CONFIG.porkFood);
     player.health = Math.min(CONFIG.healthMax, player.health + CONFIG.porkHeal);
     return { kind: 'pork', food: CONFIG.porkFood };
+  }
+  if ((player.inv.crabcake || 0) > 0) {
+    player.inv.crabcake -= 1;
+    player.hunger = Math.min(CONFIG.hungerMax, player.hunger + CONFIG.crabFood);
+    player.health = Math.min(CONFIG.healthMax, player.health + CONFIG.crabHeal);
+    return { kind: 'crabcake', food: CONFIG.crabFood };
   }
   if ((player.inv.grilled || 0) > 0) {
     player.inv.grilled -= 1;

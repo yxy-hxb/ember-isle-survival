@@ -26,7 +26,7 @@ function spawnWolf(pack, player, rng, alpha = false) {
     x, y,
     hp: alpha ? CONFIG.alphaHealth : CONFIG.wolfHealth,
     maxHp: alpha ? CONFIG.alphaHealth : CONFIG.wolfHealth,
-    speed: (alpha ? CONFIG.alphaSpeed : CONFIG.wolfSpeed) * (0.9 + Math.random() * 0.25),
+    speed: (alpha ? CONFIG.alphaSpeed : CONFIG.wolfSpeed) * (0.9 + Math.random() * 0.25) * (pack.bloodMoon ? 1.12 : 1),
     bite: alpha ? CONFIG.alphaBite : CONFIG.wolfBite,
     alpha,
     biteTimer: 0, state: 'stalk', pause: 0, dir: 1, growl: 0, flashT: 0,
@@ -43,7 +43,8 @@ export function updateWolves(pack, dt, player, world, isNight, day, onBite, onHo
   // Spawning: only at night, ramping with the day count.
   if (isNight) {
     pack.spawnTimer -= dt;
-    const want = wolvesForNight(day);
+    // A blood moon's pack runs bigger: two extra wolves under a red moon.
+    const want = wolvesForNight(day) + (pack.bloodMoon ? CONFIG.bloodMoonWolfBonus : 0);
     if (pack.spawnTimer <= 0 && pack.wolves.length < want) {
       spawnWolf(pack, player, Math.random);
       pack.spawnTimer = 7 + Math.random() * 6;

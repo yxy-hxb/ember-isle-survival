@@ -528,7 +528,8 @@ function drawTopBar(ctx, game) {
   ctx.font = '15px system-ui, sans-serif';
   ctx.fillStyle = '#ffe9a8';
   const rainNote = game.weather && game.weather.raining ? '  🌧 RAIN' : '';
-  ctx.fillText(game.sky.isNight ? '🌙 NIGHT — wolves hunt' : (game.sky.dusk ? '🌇 DUSK — get to the fire' : '☀️ DAYTIME') + rainNote, 300, 54);
+  const nightNote = game.events && game.events.bloodMoon ? '🩸 BLOOD MOON RISES' : '🌙 NIGHT — wolves hunt';
+  ctx.fillText(game.sky.isNight ? nightNote : (game.sky.dusk ? '🌇 DUSK — get to the fire' : '☀️ DAYTIME') + rainNote, 300, 54);
   // Clock dial.
   const cx = 540, cy = 42;
   ctx.fillStyle = 'rgba(255,255,255,0.9)';
@@ -570,38 +571,40 @@ function drawInventoryBar(ctx, game) {
   const items = [
     ['🪵', 'WOOD', inv.wood, '#8a5a2b'],
     ['🪨', 'STONE', inv.stone, '#9aa0a8'],
-    ['🫐', 'BERRIES', inv.berries, '#e23b4e'],
+    ['🫐', 'BERRY', inv.berries, '#e23b4e'],
     ['🌱', 'SEEDS', inv.seeds || 0, '#b8f28a'],
     ['🐟', 'FISH', inv.fish || 0, '#7ec8f2'],
     ['🌟', 'GOLD', inv.golden || 0, '#ffd23d'],
     ['🥩', 'MEAT', inv.meat || 0, '#ff9a7a'],
     ['🐖', 'PORK', inv.pork || 0, '#ffb0c8'],
+    ['🦀', 'CRAB', inv.crab || 0, '#ff7b4d'],
     ['🌿', 'HERBS', inv.herbs || 0, '#8fe388'],
     ['🦴', 'PELTS', inv.pelts || 0, '#c9a25e'],
-    ['🍲', 'MEALS', inv.meals, '#ffb347'],
-    ['🐠', 'GRILLED', inv.grilled || 0, '#ffd23d'],
+    ['🍲', 'MEAL', inv.meals, '#ffb347'],
+    ['🐠', 'GRILL', inv.grilled || 0, '#ffd23d'],
     ['🍖', 'ROAST', inv.roast || 0, '#ffb27a'],
     ['🍗', 'CHOP', inv.porkchop || 0, '#ffb0c8'],
+    ['🍤', 'CAKE', inv.crabcake || 0, '#ff9a66'],
     ['🪓', 'AXE', p.axe ? 1 : 0, '#c9a25e'],
     ['🔱', 'SPEAR', p.spear ? 1 : 0, '#7ec8f2'],
   ];
-  const bw = 64, gap = 4;
-  // Left-aligned: with sixteen slots a centred bar would run under the
-  // minimap in the corner, so the bar starts at the screen's edge instead.
+  const bw = 58, gap = 3;
+  // Left-aligned and slim: with eighteen slots a centred bar would run under
+  // the minimap in the corner, so the bar starts at the screen's edge instead.
   let ix = 12;
   const iy = CONFIG.viewH - 58;
   items.forEach(([icon, name, count, color]) => {
     ctx.fillStyle = count > 0 ? 'rgba(10,16,10,0.66)' : 'rgba(10,16,10,0.4)';
     ctx.beginPath(); ctx.roundRect(ix, iy, bw, 46, 9); ctx.fill();
-    ctx.font = '17px system-ui, sans-serif';
+    ctx.font = '16px system-ui, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(icon, ix + 5, iy + 29);
+    ctx.fillText(icon, ix + 4, iy + 29);
     ctx.fillStyle = count > 0 ? '#fff' : '#888';
-    ctx.font = 'bold 10px system-ui, sans-serif';
-    ctx.fillText(name, ix + 27, iy + 19);
+    ctx.font = 'bold 9px system-ui, sans-serif';
+    ctx.fillText(name, ix + 24, iy + 19);
     ctx.fillStyle = color;
-    ctx.font = 'bold 14px system-ui, sans-serif';
-    ctx.fillText(`× ${count}`, ix + 27, iy + 37);
+    ctx.font = 'bold 13px system-ui, sans-serif';
+    ctx.fillText(`× ${count}`, ix + 24, iy + 37);
     ix += bw + gap;
   });
 }
@@ -613,7 +616,7 @@ function drawControlsHint(ctx) {
   ctx.beginPath(); ctx.roundRect(12, 80, 356, 46, 12); ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,0.9)';
   ctx.textAlign = 'left';
-  ctx.fillText('WASD move · E gather / fish · B build', 22, 96);
+  ctx.fillText('WASD move · E gather / fish / catch · B build', 22, 96);
   ctx.fillText('Space swing · C cook · Q eat · H herb · F feed dog · G plant', 22, 116);
 }
 
@@ -766,6 +769,8 @@ export function scoreFor(game) {
     + (s.wolvesDriven || 0) * 25
     + (s.hunted || 0) * 40
     + (s.boarhunted || 0) * 50
+    + (s.crabsCaught || 0) * 30
+    + (s.cratesOpened || 0) * 25
     + (s.dogTamed || 0) * 60
     + (s.seedsPlanted || 0) * 10
     + (s.golden || 0) * 30
@@ -804,6 +809,12 @@ export function drawQuestArrow(ctx, game) {
       const dist = Math.hypot(d.x - game.player.x, d.y - game.player.y);
       if (dist < best) { best = dist; target = d; }
     }
+  } else if (quest.id === 'crab' && game.wildlife) {
+    for (const c of game.wildlife.crabs || []) {
+      if (c.state === 'hide') continue;
+      const dist = Math.hypot(c.x - game.player.x, c.y - game.player.y);
+      if (dist < best) { best = dist; target = c; }
+    }
   } else if (quest.id === 'boarhunt' && game.wildlife) {
     for (const b of game.wildlife.boars || []) {
       const dist = Math.hypot(b.x - game.player.x, b.y - game.player.y);
@@ -841,8 +852,8 @@ export function drawTitle(ctx, game) {
     'Gather wood, stone and berries by day. Fish the pond — a golden fish hides in it — pick herbs,',
     'plant the seeds the bushes drop (G) and grow a garden by your camp. A stray dog wanders the isle:',
     'feed it meat (F) and it follows you, barks the wolves off, and digs up what the isle buried.',
-    'Hunt deer and charging boars, wear a fur cloak. On Day 4 the isle turns to autumn —',
-    'light the signal fire on Day 3 to escape. Survive as long as you can.',
+    'Hunt deer and boars, catch crabs on the beach. Crates wash ashore at dawn; some nights',
+    'a blood moon rises. On Day 4 the isle turns to autumn — light the signal fire on Day 3 to escape.',
   ];
   lines.forEach((l, i) => ctx.fillText(l, CONFIG.viewW / 2, 290 + i * 25));
   // Controls card.

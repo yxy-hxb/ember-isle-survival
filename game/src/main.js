@@ -9,7 +9,8 @@ import { RECIPES, craftableReason, craftRecipe, cookMealAtFire, eatBestFood } fr
 import { QUEST_CHAIN, createQuestLog, currentQuest, updateQuests } from './quests.js';
 import { createWeather, updateWeather, strikeLightning } from './weather.js';
 import { createAmbient, updateAmbient, drawFireflies, drawBirds, nearPond, tryFish, useHerb, dropPelt, collectPelts, biteAfterCloak, plantSeed, updateGarden, drawSprouts } from './forage.js';
-import { createWildlife, updateWildlife, swingAtDeer, settleDeer, collectMeats, swingAtBoars, settleBoars, collectPorks, drawDeer, drawMeats, drawBoars, drawPorks } from './wildlife.js';
+import { createWildlife, updateWildlife, swingAtDeer, settleDeer, collectMeats, swingAtBoars, settleBoars, collectPorks, drawDeer, drawMeats, drawBoars, drawPorks, nearestCrab, catchCrab, drawCrabs } from './wildlife.js';
+import { createEvents, rollBloodMoon, spawnCrate, openCrate, startRainbow, updateEvents, drawCrate, drawRainbow } from './events.js';
 import { createDog, updateDog, tryFeedDog, drawDog } from './companion.js';
 import { createEffects, shakeScreen, flashHurt, addDamageNumber, updateEffects, shakeOffset, drawHurtFlash, drawDamageNumbers } from './effects.js';
 import { drawMinimap } from './minimap.js';
@@ -44,6 +45,7 @@ export const game = {
   pack: null,
   wildlife: null, // the deer herd: prey for the spear, meat for the fire
   dog: null, // the stray: a friend to win with meat, then a guard for the camp
+  events: null, // the isle's own surprises: blood moons, washed-up crates, rainbows
   weather: null,
   quests: null,
   ambient: null, // fireflies at night, birds by day
@@ -53,7 +55,7 @@ export const game = {
   buildOpen: false,
   buildChoice: null,
   toasts: [],
-  stats: { gathered: 0, gatheredWood: 0, built: 0, wolvesDriven: 0, eaten: 0, cooked: 0, fished: 0, herbsUsed: 0, hunted: 0, boarhunted: 0, feasts: 0, golden: 0, dogTamed: 0, seedsPlanted: 0 },
+  stats: { gathered: 0, gatheredWood: 0, built: 0, wolvesDriven: 0, eaten: 0, cooked: 0, fished: 0, herbsUsed: 0, hunted: 0, boarhunted: 0, feasts: 0, golden: 0, dogTamed: 0, seedsPlanted: 0, crabsCaught: 0, cratesOpened: 0 },
   tick: 0,
   swingCooldown: 0,
   gatherCooldown: 0,
@@ -68,7 +70,7 @@ try { game.bestDays = Number(localStorage.getItem('ember-isle-best') || 0) || 0;
 function newPlayer(x, y) {
   return {
     x, y, health: CONFIG.healthMax, hunger: 80,
-    inv: { wood: 0, stone: 0, berries: 2, meals: 0, fish: 0, herbs: 0, pelts: 0, grilled: 0, meat: 0, roast: 0, pork: 0, porkchop: 0, golden: 0, seeds: 0 },
+    inv: { wood: 0, stone: 0, berries: 2, meals: 0, fish: 0, herbs: 0, pelts: 0, grilled: 0, meat: 0, roast: 0, pork: 0, porkchop: 0, golden: 0, seeds: 0, crab: 0, crabcake: 0 },
     torch: false, axe: false, spear: false, rod: false, cloak: false,
     moving: false, faceX: 1, faceY: 0,
     swingT: 0, swingAngle: 0, hurtT: 0,
@@ -80,6 +82,7 @@ function startGame() {
   game.pack = createWolfPack();
   game.wildlife = createWildlife();
   game.dog = createDog();
+  game.events = createEvents();
   game.weather = createWeather();
   game.quests = createQuestLog();
   game.ambient = createAmbient();
@@ -90,7 +93,7 @@ function startGame() {
   game.buildOpen = false;
   game.buildChoice = null;
   game.toasts = [];
-  game.stats = { gathered: 0, gatheredWood: 0, built: 0, wolvesDriven: 0, eaten: 0, cooked: 0, fished: 0, herbsUsed: 0, hunted: 0, boarhunted: 0, feasts: 0, golden: 0, dogTamed: 0, seedsPlanted: 0 };
+  game.stats = { gathered: 0, gatheredWood: 0, built: 0, wolvesDriven: 0, eaten: 0, cooked: 0, fished: 0, herbsUsed: 0, hunted: 0, boarhunted: 0, feasts: 0, golden: 0, dogTamed: 0, seedsPlanted: 0, crabsCaught: 0, cratesOpened: 0 };
   game.frozenTime = false;
   game.fishCooldown = 0;
   game.winTimer = 0;
@@ -144,6 +147,27 @@ function tryGather() {
       }
       return;
     }
+  }
+  // A washed-up crate opens with E: driftwood, stone, and the sea's gift.
+  if (game.events && game.events.crate) {
+    const crate = game.events.crate;
+    if (Math.hypot(crate.x - p.x, crate.y - p.y) < CONFIG.gatherRange) {
+      if (openCrate(game)) {
+        game.gatherCooldown = 0.28;
+        sfx.crate();
+        toast('You pry the crate open — the sea provides!');
+      }
+      return;
+    }
+  }
+  // A crab close enough is caught by hand — no weapon, just quicker hands.
+  const crab = game.wildlife ? nearestCrab(game.wildlife, p.x, p.y, CONFIG.crabCatchRange) : null;
+  if (crab) {
+    const result = catchCrab(game, crab);
+    game.gatherCooldown = 0.28;
+    if (result === 'caught') sfx.snap();
+    else toast('The crabs have buried themselves in the sand for the night.');
+    return;
   }
   const found = nearestResource(game.world, p.x, p.y, CONFIG.gatherRange);
   if (!found) {
@@ -260,7 +284,7 @@ function eatBerry() {
   const meal = eatBestFood(p);
   if (!meal) { toast('Nothing to eat — gather berries from bushes.'); return; }
   game.stats.eaten += 1;
-  const color = meal.kind === 'golden' ? '#ffd23d' : meal.kind === 'roast' ? '#ffb27a' : meal.kind === 'pork' ? '#ffb0c8' : meal.kind === 'grilled' ? '#7ec8f2' : meal.kind === 'meal' ? '#ffb347' : '#ff8a9a';
+  const color = meal.kind === 'golden' ? '#ffd23d' : meal.kind === 'roast' ? '#ffb27a' : meal.kind === 'pork' ? '#ffb0c8' : meal.kind === 'crabcake' ? '#ff9a66' : meal.kind === 'grilled' ? '#7ec8f2' : meal.kind === 'meal' ? '#ffb347' : '#ff8a9a';
   addFloater(game.world, p.x, p.y - 34, `+${meal.food} HUNGER`, color);
   sfx.eat();
 }
@@ -283,7 +307,7 @@ function useHerbKey() {
 
 function cookMeal() {
   const msg = cookMealAtFire(game.player, game.world);
-  if (msg.startsWith('Cooked meal') || msg.startsWith('Grilled fish') || msg.startsWith('Roast venison') || msg.startsWith('Roast pork')) { game.stats.cooked += 1; sfx.build(); }
+  if (msg.startsWith('Cooked meal') || msg.startsWith('Grilled fish') || msg.startsWith('Roast venison') || msg.startsWith('Roast pork') || msg.startsWith('Grilled crab cake')) { game.stats.cooked += 1; sfx.build(); }
   // A roasted meat dish — venison or pork — is a feast, not just a meal.
   if (msg.startsWith('Roast venison') || msg.startsWith('Roast pork')) game.stats.feasts += 1;
   toast(msg);
@@ -451,9 +475,21 @@ function updateDayClock(dt) {
     toast(`Day ${game.day} — you survived the night!`);
     if (game.day === CONFIG.autumnDay) toast('🍂 Autumn comes to Ember Isle — the trees turn gold and the leaves fall.');
     sfx.dawn();
+    // Dawn: the blood moon sets, and the tide may have left a gift.
+    if (game.events) {
+      game.events.bloodMoon = false;
+      if (spawnCrate(game)) toast('🌊 A supply crate washed ashore in the night — check the beach!');
+    }
   }
   if (prevTime < CONFIG.nightStart && game.time >= CONFIG.nightStart) {
-    toast('Night falls — wolves are coming. Stay by the fire!');
+    // Dusk decides the night's character: from day 3, the moon may rise red.
+    if (game.events && rollBloodMoon(game.day)) {
+      game.events.bloodMoon = true;
+      toast('🩸 A BLOOD MOON rises — the pack runs wild tonight, but every pelt is rich!');
+      sfx.wolfHowl();
+    } else {
+      toast('Night falls — wolves are coming. Stay by the fire!');
+    }
   }
   game.sky = skyFor(game.time);
   // The isle's colours follow the day count: green, then gold.
@@ -495,9 +531,13 @@ function updateCombat(dt) {
     },
     () => sfx.wolfHowl(),
     // A wolf that goes down drops its pelt — walk over it to pick it up.
+    // Under a blood moon the isle is generous: a second pelt, guaranteed.
     (wolf) => {
       if (dropPelt(game.world, wolf)) {
         addFloater(game.world, wolf.x, wolf.y - 30, 'PELT DROPPED', '#c9a25e');
+      }
+      if (game.events && game.events.bloodMoon && dropPelt(game.world, wolf, true)) {
+        addFloater(game.world, wolf.x + 16, wolf.y - 46, 'BLOOD MOON PELT!', '#ff8a66');
       }
     },
   );
@@ -542,6 +582,10 @@ function update(dt) {
   // Fireflies drift, birds cross the sky.
   if (game.ambient) updateAmbient(game.ambient, dt, game.tick);
 
+  // Island events tick: the rainbow thins, the pack feels the moon.
+  updateEvents(game, dt);
+  if (game.pack) game.pack.bloodMoon = !!(game.events && game.events.bloodMoon);
+
   // The dog: a stray wanders, a friend follows, barks and digs.
   if (game.dog) updateDog(game, dt, { onBark: () => sfx.bark() });
   // The garden: planted seeds grow into berry bushes of your own.
@@ -553,7 +597,7 @@ function update(dt) {
   if (weatherEvent === 'rain-start') toast('🌧 Rain squall — berries regrow, fires burn low!');
   if (weatherEvent === 'storm-start') { toast('⛈ THUNDERSTORM — lightning over the isle!'); sfx.thunder(); }
   if (weatherEvent === 'lightning') sfx.thunder();
-  if (weatherEvent === 'rain-end') toast('The rain passes. The isle steams in the sun.');
+  if (weatherEvent === 'rain-end') { toast('The rain passes. The isle steams in the sun.'); startRainbow(game.events); }
 
   // Quests: advance the chain and celebrate each step.
   for (const quest of updateQuests(game.quests, game)) {
@@ -586,16 +630,23 @@ function render() {
   if (shake.x !== 0 || shake.y !== 0) ctx.translate(shake.x, shake.y);
   const sky = drawWorld(ctx, game.world, game.cam, game.time, game.tick);
   drawSprouts(ctx, game.world, game.cam, sky);
+  drawCrate(ctx, game.events, game.cam, sky, game.tick);
   drawMeats(ctx, game.world, game.cam, sky);
   drawPorks(ctx, game.world, game.cam, sky);
   drawWolves(ctx, game.pack, game.cam, sky, game.tick);
   drawDeer(ctx, game.wildlife, game.cam, sky, game.tick);
   drawBoars(ctx, game.wildlife, game.cam, sky, game.tick);
+  drawCrabs(ctx, game.wildlife, game.cam, sky, game.tick);
   drawDog(ctx, game.dog, game.cam, sky, game.tick);
   drawPlayer(ctx, game.player, game.cam, sky, game.tick);
   if (game.ambient) drawFireflies(ctx, game.ambient, game.cam, sky, game.tick);
   drawNightOverlay(ctx, game.world, game.player, game.cam, sky, game.weather);
   drawRain(ctx, game.weather);
+  // A blood moon stains the whole night red.
+  if (game.events && game.events.bloodMoon && sky.isNight) {
+    ctx.fillStyle = 'rgba(190,45,20,0.09)';
+    ctx.fillRect(0, 0, CONFIG.viewW, CONFIG.viewH);
+  }
   drawLightning(ctx, game.weather);
   drawDamageNumbers(ctx, game.fx, game.cam);
   drawQuestArrow(ctx, game);
@@ -615,9 +666,15 @@ function render() {
     ctx.fillStyle = 'rgba(255,223,61,0.35)';
     ctx.beginPath(); ctx.arc(sky.sunX, sky.sunY, 38, 0, Math.PI * 2); ctx.fill();
   } else {
-    ctx.fillStyle = '#f4f1de';
+    // The moon — pale most nights, blood-red when the isle turns cruel.
+    const blood = game.events && game.events.bloodMoon;
+    if (blood) {
+      ctx.fillStyle = 'rgba(255,90,50,0.3)';
+      ctx.beginPath(); ctx.arc(sky.moonX, sky.moonY, 34, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = blood ? '#ff7a52' : '#f4f1de';
     ctx.beginPath(); ctx.arc(sky.moonX, sky.moonY, 22, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#d8d2b0';
+    ctx.fillStyle = blood ? '#d94f30' : '#d8d2b0';
     ctx.beginPath(); ctx.arc(sky.moonX - 7, sky.moonY - 4, 5, 0, Math.PI * 2); ctx.arc(sky.moonX + 6, sky.moonY + 6, 4, 0, Math.PI * 2); ctx.fill();
     // Stars.
     ctx.fillStyle = 'rgba(255,255,255,0.85)';
@@ -629,6 +686,8 @@ function render() {
     // And now and then, a star falls.
     drawMeteors(ctx, sky, game.tick);
   }
+  // After a squall, the rainbow stands over the isle for a while.
+  drawRainbow(ctx, game.events, sky);
   drawHUD(ctx, game);
   if (game.state === 'title') drawTitle(ctx, game);
   else if (game.state === 'paused') drawPaused(ctx);
@@ -667,6 +726,7 @@ function stageCamp(p, opts = {}) {
   p.inv.wood = 18; p.inv.stone = 12; p.inv.berries = 8; p.inv.meals = 2;
   p.inv.fish = 2; p.inv.herbs = 1; p.inv.pelts = 1; p.inv.grilled = 1;
   p.inv.meat = 1; p.inv.roast = 1; p.inv.pork = 1; p.inv.porkchop = 1; p.inv.golden = 1; p.inv.seeds = 2;
+  p.inv.crab = 1; p.inv.crabcake = 1;
   p.torch = true; p.axe = true; p.spear = true; p.rod = true; p.cloak = true;
   game.world.fires.push({ x: p.x + 150, y: p.y - 40 });
   game.world.shelters.push({ x: p.x - 190, y: p.y + 90 });
@@ -744,6 +804,13 @@ function stageShot(mode) {
     // Your own garden by the camp: two sprouts, one nearly a bush.
     game.world.sprouts.push({ x: p.x - 30, y: p.y + 185, age: CONFIG.sproutGrowSec * 0.45 });
     game.world.sprouts.push({ x: p.x + 55, y: p.y + 218, age: CONFIG.sproutGrowSec * 0.9 });
+    // The dawn's crate, still unopened on the sand below the camp, and a
+    // crab scuttling past it — the beach's two errands, in one frame.
+    if (game.events) game.events.crate = { x: p.x - 430, y: p.y + 245, phase: 0 };
+    if (game.wildlife.crabs && game.wildlife.crabs.length > 0) {
+      const crab = game.wildlife.crabs[0];
+      crab.x = p.x - 300; crab.y = p.y + 268; crab.state = 'walk'; crab.dir = 1;
+    }
     addFloater(game.world, p.x, p.y - 44, '+6 WOOD', '#ffd27a');
     // A pelt dropped by the last wolf, waiting to be picked up.
     game.world.pelts.push({ x: p.x + 120, y: p.y + 90, bob: 0 });
@@ -776,6 +843,11 @@ function stageShot(mode) {
       game.wildlife.deer[1].state = 'graze'; game.wildlife.deer[1].dir = -1;
     }
     spawnParticles(game.world, pond.x - 60, pond.y, '#7ec8f2', 12, 110);
+    // A crab scuttles the pond's south shore — the beach comes to the water.
+    if (game.wildlife.crabs && game.wildlife.crabs.length > 0) {
+      const crab = game.wildlife.crabs[0];
+      crab.x = pond.x - 30; crab.y = pond.y + pond.ry + 52; crab.state = 'walk'; crab.dir = -1;
+    }
     game.world.fires[0].x = p.x - 260; game.world.fires[0].y = p.y + 140;
     // The dog trots along to the pond too — a fishing companion.
     if (game.dog) {
@@ -793,9 +865,12 @@ function stageShot(mode) {
     addFloater(game.world, p.x, p.y - 44, '+1 FISH', '#7ec8f2');
     toast('🌧 Rain squall — berries regrow, fires burn low!');
   } else if (mode === 'night') {
-    // NIGHT defence: the alpha and the pack at the firelight's edge, a wolf
-    // caught on a spike trap, the survivor swinging the spear.
+    // NIGHT defence under a BLOOD MOON: the alpha and the pack at the
+    // firelight's edge, a wolf caught on a spike trap, the survivor
+    // swinging the spear — and the moon itself burning red overhead.
     stageCamp(p, { day: 2 });
+    if (game.events) game.events.bloodMoon = true;
+    if (game.pack) game.pack.bloodMoon = true;
     game.time = 0.72; // deep night
     game.quests.index = 4; game.quests.done = ['gather', 'fire', 'defend', 'workbench'];
     p.health = 68; p.hunger = 52;
@@ -826,7 +901,7 @@ function stageShot(mode) {
     game.world.signals[0].lit = true;
     game.world.signals[0].x = p.x + 200; game.world.signals[0].y = p.y - 80;
     p.x = game.world.signals[0].x - 90; p.y = game.world.signals[0].y + 60;
-    game.quests.index = 12; game.quests.done = ['gather', 'fire', 'defend', 'workbench', 'spear', 'hunt', 'cook', 'boarhunt', 'feast', 'dog', 'cloak', 'escape'];
+    game.quests.index = 13; game.quests.done = ['gather', 'fire', 'defend', 'workbench', 'spear', 'hunt', 'cook', 'crab', 'boarhunt', 'feast', 'dog', 'cloak', 'escape'];
     game.stats.wolvesDriven = 6;
     game.state = 'won';
     // The dog that shared the isle with you, waiting out the rescue too.
@@ -1051,6 +1126,48 @@ function runSelfTest() {
     game.world.sprouts[0].age = CONFIG.sproutGrowSec - 1;
     updateGarden(game.world, 2);
     ok('a grown sprout becomes a berry bush', game.world.sprouts.length === 0 && game.world.bushes.length === bushes0 + 1);
+    // Crabs: the beach holds a full scuttle of them, and a crab beside you
+    // is caught by hand — grilled at the fire it becomes a crab cake.
+    ok('crabs scuttle the beach', game.wildlife.crabs.length === CONFIG.crabCount);
+    const crab = game.wildlife.crabs[0];
+    game.player.x = CONFIG.worldW / 2; game.player.y = CONFIG.worldH / 2 + 40;
+    crab.x = game.player.x + 30; crab.y = game.player.y; crab.state = 'scuttle';
+    game.gatherCooldown = 0; tryGather();
+    ok('a crab up close is caught by hand', game.player.inv.crab === 1 && game.stats.crabsCaught === 1);
+    game.player.x = game.world.fires[0].x + 40; game.player.y = game.world.fires[0].y;
+    game.player.inv.fish = 0; game.player.inv.meat = 0; game.player.inv.pork = 0;
+    cookMeal();
+    ok('cooking a crab makes a grilled crab cake', game.player.inv.crabcake === 1 && game.player.inv.crab === 0);
+    game.player.hunger = 30; game.player.health = 50;
+    eatBerry();
+    ok('eating a crab cake restores hunger and health', game.player.hunger === 30 + CONFIG.crabFood && game.player.health === 50 + CONFIG.crabHeal);
+    // The washed-up crate: the tide leaves one, E pries it open, loot lands.
+    const crate = spawnCrate(game, true);
+    ok('the tide leaves a crate on the beach', !!crate && game.events.crate === crate);
+    game.player.x = crate.x; game.player.y = crate.y;
+    const woodCrate0 = game.player.inv.wood;
+    game.gatherCooldown = 0; tryGather();
+    ok('opening the crate yields its loot', game.events.crate === null && game.stats.cratesOpened === 1 && game.player.inv.wood === woodCrate0 + 3);
+    // The blood moon only rises from day 3 — rig the roll and check.
+    const realRandom = Math.random;
+    Math.random = () => 0;
+    const moon3 = rollBloodMoon(3);
+    const moon2 = rollBloodMoon(2);
+    Math.random = realRandom;
+    ok('a blood moon can rise from day 3, never before', moon3 === true && moon2 === false);
+    // The rainbow stands after a squall, then thins away.
+    startRainbow(game.events);
+    const rainbow0 = game.events.rainbowT;
+    updateEvents(game, 1);
+    ok('the rainbow stands, then fades', rainbow0 > 0 && game.events.rainbowT === rainbow0 - 1);
+    // Crabs, the crate and the rainbow all draw without error.
+    game.wildlife.crabs.push({ x: game.player.x + 60, y: game.player.y, state: 'walk', pause: 1, wanderA: 0, dir: 1, phase: 0, moving: true });
+    game.events.crate = { x: game.player.x + 90, y: game.player.y, phase: 0 };
+    drawCrabs(ctx, game.wildlife, game.cam, game.sky, game.tick);
+    drawCrate(ctx, game.events, game.cam, game.sky, game.tick);
+    drawRainbow(ctx, game.events, { darkness: 0 });
+    game.events.crate = null;
+    ok('crabs, crate and rainbow draw', true);
     // The seasons turn: day 4 wears autumn, and the isle draws in gold.
     ok('day 4 turns the isle to autumn', seasonForDay(4) === 'autumn' && seasonForDay(3) === 'green');
     game.world.season = 'autumn';
@@ -1076,7 +1193,7 @@ function runSelfTest() {
     // Quests: the chain advances as the game state satisfies each step.
     const done = updateQuests(game.quests, game);
     ok('quest chain advances', done.length > 0 && game.quests.index > 0);
-    ok('quest chain has twelve steps', QUEST_CHAIN.length === 12);
+    ok('quest chain has thirteen steps', QUEST_CHAIN.length === 13);
     // Signal fire: only from day 3, and lighting it wins the game.
     game.day = 3;
     game.player.inv.wood = 30; game.player.inv.stone = 10;
@@ -1158,6 +1275,7 @@ if (shotMode) {
   game.world = createWorld();
   game.pack = createWolfPack();
   game.wildlife = createWildlife();
+  game.events = createEvents();
   game.weather = createWeather();
   game.quests = createQuestLog();
   game.ambient = createAmbient();
