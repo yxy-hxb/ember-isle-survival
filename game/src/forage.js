@@ -18,17 +18,27 @@ export function nearPond(world, x, y) {
   return Math.sqrt(dx * dx + dy * dy) < 1.55;
 }
 
-/** A catch: +1 fish, a splash, and a floater. Returns true when a fish bit. */
+/** A catch: a splash, a floater, and a fish in hand. One cast in a while
+ *  hooks the pond's golden fish instead — the richest meal on the isle,
+ *  eaten raw from the catch with Q. Returns true when something bit. */
 export function tryFish(game) {
   const p = game.player;
   if (!p.rod) return false;
   if (game.fishCooldown > 0) return false;
   game.fishCooldown = CONFIG.fishCatchCooldownSec;
-  p.inv.fish += 1;
-  game.stats.fished = (game.stats.fished || 0) + 1;
   const pond = game.world.pond;
   const sx = p.x + (pond.x - p.x) * 0.35;
   const sy = p.y + (pond.y - p.y) * 0.35;
+  if (Math.random() < CONFIG.goldenFishChance) {
+    p.inv.golden = (p.inv.golden || 0) + 1;
+    game.stats.golden = (game.stats.golden || 0) + 1;
+    spawnParticles(game.world, sx, sy, '#ffd23d', 18, 130);
+    spawnParticles(game.world, sx, sy, '#fff3b0', 10, 90);
+    addFloater(game.world, p.x, p.y - 34, '★ GOLDEN FISH!', '#ffd23d');
+    return true;
+  }
+  p.inv.fish += 1;
+  game.stats.fished = (game.stats.fished || 0) + 1;
   spawnParticles(game.world, sx, sy, '#7ec8f2', 12, 110);
   spawnParticles(game.world, sx, sy, '#ffffff', 6, 70);
   addFloater(game.world, p.x, p.y - 34, '+1 FISH', '#7ec8f2');

@@ -1,5 +1,5 @@
 // Ember Isle — quests. A shipwrecked survivor needs more than "survive": a chain
-// of nine goals turns gathering into a plan and gives the game an ending —
+// of eleven goals turns gathering into a plan and gives the game an ending —
 // light the signal fire and escape. Each step also shows its live progress, so
 // the next goal is always visible at a glance. One file, one job: the quest
 // chain, its progress, and what completing a step earns.
@@ -14,6 +14,8 @@ export const QUEST_CHAIN = [
   { id: 'spear', title: 'Craft a spear', hint: 'B, then 6 — at the workbench' },
   { id: 'hunt', title: 'Hunt a deer', hint: 'Spear a deer — it bolts, so corner it' },
   { id: 'cook', title: 'Cook a meal at the fire', hint: 'Grill a fish, roast meat, or cook berries (C)' },
+  { id: 'boarhunt', title: 'Hunt a wild boar', hint: 'It charges — sidestep the rush, then spear it' },
+  { id: 'feast', title: 'Cook a meat feast', hint: 'Roast venison or pork at the fire (C)' },
   { id: 'cloak', title: 'Sew a fur cloak', hint: 'Two wolf pelts at the workbench (B, then 0)' },
   { id: 'escape', title: 'Light the signal fire (Day 3+)', hint: 'B, then 8 — and sail home' },
 ];
@@ -53,6 +55,8 @@ export function questProgress(log, game) {
   if (quest.id === 'cook') return `${Math.min(1, game.stats.cooked)} / 1 meal cooked`;
   if (quest.id === 'spear') return p.spear ? 'spear crafted ✓' : '0 / 1 spear';
   if (quest.id === 'hunt') return `${Math.min(1, game.stats.hunted || 0)} / 1 deer hunted`;
+  if (quest.id === 'boarhunt') return `${Math.min(1, game.stats.boarhunted || 0)} / 1 boar hunted`;
+  if (quest.id === 'feast') return `${Math.min(1, game.stats.feasts || 0)} / 1 feast cooked`;
   if (quest.id === 'cloak') return p.cloak ? 'cloak worn ✓' : `${Math.min(2, p.inv.pelts || 0)} / 2 pelts`;
   if (quest.id === 'escape') return game.day >= 3 ? 'Day 3 — light it!' : `Day ${game.day} / 3`;
   return '';
@@ -72,6 +76,8 @@ export function updateQuests(log, game) {
     else if (quest.id === 'cook') done = game.stats.cooked > 0;
     else if (quest.id === 'spear') done = p.spear === true;
     else if (quest.id === 'hunt') done = (game.stats.hunted || 0) > 0;
+    else if (quest.id === 'boarhunt') done = (game.stats.boarhunted || 0) > 0;
+    else if (quest.id === 'feast') done = (game.stats.feasts || 0) > 0;
     else if (quest.id === 'cloak') done = p.cloak === true;
     else if (quest.id === 'escape') done = game.state === 'won';
     if (!done) break;

@@ -65,6 +65,21 @@ export const CONFIG = {
   deerFleeRadius: 150, // a deer bolts when a hunter or a wolf comes this close
   herdSize: 4, // the isle's deer herd, replaced as members are taken
   deerRespawnSec: 16, // a new deer wanders in a while after one is taken
+  boarHealth: 70, // tougher than a deer: two spear thrusts, three torch hits
+  boarCount: 3, // wild boars rooting in the woods, replaced as they are taken
+  boarWanderSpeed: 36, // a boar's rooting amble through the trees
+  boarAggroRadius: 95, // come this close and the boar lowers its head
+  boarWindupSec: 0.5, // it paws the ground this long before it charges
+  boarChargeSpeed: 265, // a charge outruns the survivor (245) — sidestep it
+  boarChargeSec: 0.55, // a charge covers about 145px, then the boar recovers
+  boarChargeDamage: 12, // a charge hits harder than a wolf bite (9)
+  boarChargeCooldownSec: 2.6, // a boar needs a breather before charging again
+  boarRespawnSec: 22, // a new boar wanders in a while after one is taken
+  porkFood: 58, // roast pork: between grilled fish (50) and roast venison (65)
+  porkHeal: 18, // roast pork heals between grilled fish (15) and venison (22)
+  goldenFishChance: 0.12, // one cast in eight or so hooks the pond's golden fish
+  goldenFood: 80, // the golden fish: the richest meal on the isle
+  goldenHeal: 30, // and the strongest heal — a catch worth framing
   stormChance: 0.35, // from day 3, some rain squalls turn into thunderstorms
   wolfSpeed: 132,
   alphaSpeed: 158,

@@ -9,11 +9,11 @@ import { RECIPES, craftableReason, craftRecipe, cookMealAtFire, eatBestFood } fr
 import { QUEST_CHAIN, createQuestLog, currentQuest, updateQuests } from './quests.js';
 import { createWeather, updateWeather, strikeLightning } from './weather.js';
 import { createAmbient, updateAmbient, drawFireflies, drawBirds, nearPond, tryFish, useHerb, dropPelt, collectPelts, biteAfterCloak } from './forage.js';
-import { createWildlife, updateWildlife, swingAtDeer, settleDeer, collectMeats, drawDeer, drawMeats } from './wildlife.js';
+import { createWildlife, updateWildlife, swingAtDeer, settleDeer, collectMeats, swingAtBoars, settleBoars, collectPorks, drawDeer, drawMeats, drawBoars, drawPorks } from './wildlife.js';
 import { createEffects, shakeScreen, flashHurt, addDamageNumber, updateEffects, shakeOffset, drawHurtFlash, drawDamageNumbers } from './effects.js';
 import { drawMinimap } from './minimap.js';
 import { createInput } from './input.js';
-import { drawWorld, drawPlayer, drawWolves, drawNightOverlay, drawRain, drawLightning, drawQuestArrow, scoreFor, drawHUD, drawTitle, drawPaused, drawGameOver, drawVictory, skyFor } from './render.js';
+import { drawWorld, drawPlayer, drawWolves, drawNightOverlay, drawRain, drawLightning, drawMeteors, drawQuestArrow, scoreFor, drawHUD, drawTitle, drawPaused, drawGameOver, drawVictory, skyFor } from './render.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -51,7 +51,7 @@ export const game = {
   buildOpen: false,
   buildChoice: null,
   toasts: [],
-  stats: { gathered: 0, gatheredWood: 0, built: 0, wolvesDriven: 0, eaten: 0, cooked: 0, fished: 0, herbsUsed: 0, hunted: 0 },
+  stats: { gathered: 0, gatheredWood: 0, built: 0, wolvesDriven: 0, eaten: 0, cooked: 0, fished: 0, herbsUsed: 0, hunted: 0, boarhunted: 0, feasts: 0, golden: 0 },
   tick: 0,
   swingCooldown: 0,
   gatherCooldown: 0,
@@ -66,7 +66,7 @@ try { game.bestDays = Number(localStorage.getItem('ember-isle-best') || 0) || 0;
 function newPlayer(x, y) {
   return {
     x, y, health: CONFIG.healthMax, hunger: 80,
-    inv: { wood: 0, stone: 0, berries: 2, meals: 0, fish: 0, herbs: 0, pelts: 0, grilled: 0, meat: 0, roast: 0 },
+    inv: { wood: 0, stone: 0, berries: 2, meals: 0, fish: 0, herbs: 0, pelts: 0, grilled: 0, meat: 0, roast: 0, pork: 0, porkchop: 0, golden: 0 },
     torch: false, axe: false, spear: false, rod: false, cloak: false,
     moving: false, faceX: 1, faceY: 0,
     swingT: 0, swingAngle: 0, hurtT: 0,
@@ -87,7 +87,7 @@ function startGame() {
   game.buildOpen = false;
   game.buildChoice = null;
   game.toasts = [];
-  game.stats = { gathered: 0, gatheredWood: 0, built: 0, wolvesDriven: 0, eaten: 0, cooked: 0, fished: 0, herbsUsed: 0, hunted: 0 };
+  game.stats = { gathered: 0, gatheredWood: 0, built: 0, wolvesDriven: 0, eaten: 0, cooked: 0, fished: 0, herbsUsed: 0, hunted: 0, boarhunted: 0, feasts: 0, golden: 0 };
   game.frozenTime = false;
   game.fishCooldown = 0;
   game.winTimer = 0;
@@ -132,7 +132,13 @@ function tryGather() {
   // The pond: with a rod, E casts a line; without one, the game says so.
   if (nearPond(game.world, p.x, p.y)) {
     if (p.rod) {
-      if (tryFish(game)) { game.gatherCooldown = 0.28; sfx.gather(); }
+      const golden0 = game.stats.golden || 0;
+      if (tryFish(game)) {
+        game.gatherCooldown = 0.28;
+        // The golden fish gets its own little fanfare.
+        if ((game.stats.golden || 0) > golden0) { sfx.golden(); toast('★ A GOLDEN FISH! Eat it with Q — the richest meal on the isle!'); }
+        else sfx.gather();
+      }
       return;
     }
   }
@@ -244,7 +250,7 @@ function eatBerry() {
   const meal = eatBestFood(p);
   if (!meal) { toast('Nothing to eat — gather berries from bushes.'); return; }
   game.stats.eaten += 1;
-  const color = meal.kind === 'roast' ? '#ffb27a' : meal.kind === 'grilled' ? '#7ec8f2' : meal.kind === 'meal' ? '#ffb347' : '#ff8a9a';
+  const color = meal.kind === 'golden' ? '#ffd23d' : meal.kind === 'roast' ? '#ffb27a' : meal.kind === 'pork' ? '#ffb0c8' : meal.kind === 'grilled' ? '#7ec8f2' : meal.kind === 'meal' ? '#ffb347' : '#ff8a9a';
   addFloater(game.world, p.x, p.y - 34, `+${meal.food} HUNGER`, color);
   sfx.eat();
 }
@@ -267,7 +273,9 @@ function useHerbKey() {
 
 function cookMeal() {
   const msg = cookMealAtFire(game.player, game.world);
-  if (msg.startsWith('Cooked meal') || msg.startsWith('Grilled fish') || msg.startsWith('Roast venison')) { game.stats.cooked += 1; sfx.build(); }
+  if (msg.startsWith('Cooked meal') || msg.startsWith('Grilled fish') || msg.startsWith('Roast venison') || msg.startsWith('Roast pork')) { game.stats.cooked += 1; sfx.build(); }
+  // A roasted meat dish — venison or pork — is a feast, not just a meal.
+  if (msg.startsWith('Roast venison') || msg.startsWith('Roast pork')) game.stats.feasts += 1;
   toast(msg);
 }
 
@@ -298,6 +306,17 @@ function swing() {
   if (downed.length > 0) {
     game.stats.hunted += downed.length;
     toast('Deer down! Walk over its meat to claim it — roast it at the fire (C).');
+    sfx.wolfDie();
+  }
+  // The same swing hunts boars — but a boar that survives the hit turns and
+  // charges, so the swing is only half the fight. A downed boar leaves pork.
+  const boarsStruck = swingAtBoars(game.wildlife, p, p.swingAngle, damage, range, arc);
+  for (const b of boarsStruck) addDamageNumber(game.fx, b.x, b.y - 34, `-${damage}`, '#ffb0c8');
+  if (boarsStruck.length > 0) sfx.boarGrunt();
+  const boarsDown = settleBoars(game.wildlife, game.world);
+  if (boarsDown.length > 0) {
+    game.stats.boarhunted += boarsDown.length;
+    toast('Boar down! Walk over its pork to claim it — roast it at the fire (C).');
     sfx.wolfDie();
   }
 }
@@ -458,11 +477,27 @@ function update(dt) {
   updateTimers(dt);
   updatePlayerMovement(dt);
   updateInteraction(dt);
-  // Pelts and venison on the ground are picked up by walking over them.
+  // Pelts, venison and pork on the ground are picked up by walking over them.
   collectPelts(game);
   collectMeats(game);
-  // Deer graze, wander, bolt and sleep.
-  if (game.wildlife) updateWildlife(game.wildlife, dt, game.player, game.world, game.pack, game.sky.isNight);
+  collectPorks(game);
+  // Deer graze, wander, bolt and sleep; boars root, wind up and charge.
+  if (game.wildlife) updateWildlife(game.wildlife, dt, game.player, game.world, game.pack, game.sky.isNight, {
+    onChargeStart: () => sfx.boarCharge(),
+    onChargeHit: () => {
+      // A boar charge is no bite — the fur cloak does not soften it.
+      const p = game.player;
+      p.health -= CONFIG.boarChargeDamage;
+      p.hurtT = 0.5;
+      shakeScreen(game.fx, 0.4);
+      flashHurt(game.fx);
+      addDamageNumber(game.fx, p.x, p.y - 34, `-${CONFIG.boarChargeDamage} HP`, '#ff6a5a');
+      spawnParticles(game.world, p.x, p.y, '#ff6a5a', 10, 100);
+      sfx.hurt();
+      toast('The boar charges through you! Sidestep its rush next time.');
+      if (p.health <= 0) { p.health = 0; gameOver(); }
+    },
+  });
   // Fireflies drift, birds cross the sky.
   if (game.ambient) updateAmbient(game.ambient, dt, game.tick);
 
@@ -505,8 +540,10 @@ function render() {
   if (shake.x !== 0 || shake.y !== 0) ctx.translate(shake.x, shake.y);
   const sky = drawWorld(ctx, game.world, game.cam, game.time, game.tick);
   drawMeats(ctx, game.world, game.cam, sky);
+  drawPorks(ctx, game.world, game.cam, sky);
   drawWolves(ctx, game.pack, game.cam, sky, game.tick);
   drawDeer(ctx, game.wildlife, game.cam, sky, game.tick);
+  drawBoars(ctx, game.wildlife, game.cam, sky, game.tick);
   drawPlayer(ctx, game.player, game.cam, sky, game.tick);
   if (game.ambient) drawFireflies(ctx, game.ambient, game.cam, sky, game.tick);
   drawNightOverlay(ctx, game.world, game.player, game.cam, sky, game.weather);
@@ -541,6 +578,8 @@ function render() {
       const sy = (i * 137.3) % 260;
       ctx.fillRect(sx, sy, 2, 2);
     }
+    // And now and then, a star falls.
+    drawMeteors(ctx, sky, game.tick);
   }
   drawHUD(ctx, game);
   if (game.state === 'title') drawTitle(ctx, game);
@@ -579,7 +618,7 @@ canvas.addEventListener('mousedown', () => {
 function stageCamp(p, opts = {}) {
   p.inv.wood = 18; p.inv.stone = 12; p.inv.berries = 8; p.inv.meals = 2;
   p.inv.fish = 2; p.inv.herbs = 1; p.inv.pelts = 1; p.inv.grilled = 1;
-  p.inv.meat = 1; p.inv.roast = 1;
+  p.inv.meat = 1; p.inv.roast = 1; p.inv.pork = 1; p.inv.porkchop = 1; p.inv.golden = 1;
   p.torch = true; p.axe = true; p.spear = true; p.rod = true; p.cloak = true;
   game.world.fires.push({ x: p.x + 150, y: p.y - 40 });
   game.world.shelters.push({ x: p.x - 190, y: p.y + 90 });
@@ -642,6 +681,13 @@ function stageShot(mode) {
       const deer = game.wildlife.deer[0];
       deer.x = p.x - 360; deer.y = p.y + 215; deer.state = 'flee'; deer.dir = -1;
     }
+    // A boar at the camp's edge, head down, pawing the ground — the charge
+    // is wound, and the cover shows the isle's newest threat mid-threat.
+    // (Placed left of the player: the open build menu covers the right.)
+    if (game.wildlife.boars.length > 0) {
+      const boar = game.wildlife.boars[0];
+      boar.x = p.x - 320; boar.y = p.y + 60; boar.state = 'windup'; boar.windupT = 99; boar.dir = 1;
+    }
     addFloater(game.world, p.x, p.y - 44, '+6 WOOD', '#ffd27a');
     // A pelt dropped by the last wolf, waiting to be picked up.
     game.world.pelts.push({ x: p.x + 120, y: p.y + 90, bob: 0 });
@@ -676,6 +722,11 @@ function stageShot(mode) {
     spawnParticles(game.world, pond.x - 60, pond.y, '#7ec8f2', 12, 110);
     game.world.fires[0].x = p.x - 260; game.world.fires[0].y = p.y + 140;
     game.world.workbenches[0].x = p.x - 300; game.world.workbenches[0].y = p.y - 120;
+    // A boar roots at the woods' edge across the pond — hunt country too.
+    if (game.wildlife.boars.length > 0) {
+      const boar = game.wildlife.boars[0];
+      boar.x = pond.x + 300; boar.y = pond.y - 190; boar.state = 'graze'; boar.dir = -1;
+    }
     // Keep the unlit signal pyre in frame, off to the side.
     game.world.signals[0].x = p.x - 430; game.world.signals[0].y = p.y + 170;
     addFloater(game.world, p.x, p.y - 44, '+1 FISH', '#7ec8f2');
@@ -709,7 +760,7 @@ function stageShot(mode) {
     game.world.signals[0].lit = true;
     game.world.signals[0].x = p.x + 200; game.world.signals[0].y = p.y - 80;
     p.x = game.world.signals[0].x - 90; p.y = game.world.signals[0].y + 60;
-    game.quests.index = 9; game.quests.done = ['gather', 'fire', 'defend', 'workbench', 'spear', 'hunt', 'cook', 'cloak', 'escape'];
+    game.quests.index = 11; game.quests.done = ['gather', 'fire', 'defend', 'workbench', 'spear', 'hunt', 'cook', 'boarhunt', 'feast', 'cloak', 'escape'];
     game.stats.wolvesDriven = 6;
     game.state = 'won';
   } else if (mode === 'over') {
@@ -791,13 +842,67 @@ function runSelfTest() {
     game.player.hunger = 30; game.player.health = 50;
     eatBerry();
     ok('eating roast venison restores hunger and health', game.player.hunger === 30 + CONFIG.roastFood && game.player.health === 50 + CONFIG.roastHeal);
+    // Boars: two spear thrusts (55) bring a boar (70 hp) down — but a struck
+    // boar turns on the hunter and charges, so the hunt is: hit, sidestep
+    // the rush, hit again. Its pork drops, is claimed, and roasts into a
+    // feast at the fire. Isolate the test boar first, full health.
+    const boar = game.wildlife.boars[0];
+    game.wildlife.boars = [boar];
+    boar.hp = CONFIG.boarHealth;
+    boar.x = game.player.x + 40; boar.y = game.player.y; boar.state = 'graze'; boar.cooldown = 99;
+    game.player.faceX = 1; game.player.faceY = 0;
+    game.swingCooldown = 0;
+    swing();
+    ok('a spear swing wounds the boar and it turns to charge', boar.hp === CONFIG.boarHealth - CONFIG.spearDamage && boar.state === 'windup');
+    game.player.x = boar.x - 320; game.player.y = boar.y + 160;
+    updateWildlife(game.wildlife, 0.4, game.player, game.world, game.pack, false, {});
+    ok('the provoked boar winds up then charges', boar.state === 'charge');
+    boar.state = 'graze'; boar.cooldown = 99; boar.x = game.player.x + 40; boar.y = game.player.y;
+    game.player.faceX = 1; game.player.faceY = 0;
+    game.swingCooldown = 0;
+    swing();
+    ok('a second thrust brings the boar down and it drops pork', game.stats.boarhunted === 1 && game.world.porks.length === 1);
+    game.player.x = game.world.porks[0].x; game.player.y = game.world.porks[0].y;
+    collectPorks(game);
+    ok('walking over the pork claims it', game.player.inv.pork === 1);
+    game.player.x = game.world.fires[0].x + 40; game.player.y = game.world.fires[0].y;
+    game.player.inv.fish = 0; game.player.inv.meat = 0;
+    cookMeal();
+    ok('cooking pork makes roast pork — a feast', game.player.inv.porkchop === 1 && game.player.inv.pork === 0 && game.stats.feasts >= 1);
+    game.player.hunger = 30; game.player.health = 50;
+    eatBerry();
+    ok('eating roast pork restores hunger and health', game.player.hunger === 30 + CONFIG.porkFood && game.player.health === 50 + CONFIG.porkHeal);
+    // The charge itself: a fresh boar provoked by closeness alone runs the
+    // player down in a straight line, and the hit lands exactly once.
+    const charger = { x: game.player.x + 70, y: game.player.y, hp: CONFIG.boarHealth, maxHp: CONFIG.boarHealth, state: 'graze', pause: 1, wanderA: 0, dir: -1, grazePhase: 0, flashT: 0, windupT: 0, chargeT: 0, chargeA: 0, hitDone: true, cooldown: 0 };
+    game.wildlife.boars = [charger];
+    let chargeHits = 0;
+    const chargeHooks = { onChargeHit: () => { chargeHits += 1; } };
+    updateWildlife(game.wildlife, 0.1, game.player, game.world, game.pack, false, chargeHooks);
+    ok('a boar at close range winds up its charge', charger.state === 'windup');
+    updateWildlife(game.wildlife, 0.6, game.player, game.world, game.pack, false, chargeHooks);
+    updateWildlife(game.wildlife, 0.3, game.player, game.world, game.pack, false, chargeHooks);
+    updateWildlife(game.wildlife, 0.3, game.player, game.world, game.pack, false, chargeHooks);
+    ok('the charge connects exactly once, then the boar recovers', chargeHits === 1 && charger.state === 'recover');
     // Fishing rod: needs the workbench too, then the pond pays out.
     game.buildChoice = 'rod'; tryBuildAt(game.player.x, game.player.y);
     ok('fishing rod crafts at the workbench', game.player.rod === true);
     game.player.x = game.world.pond.x - game.world.pond.rx - 60; game.player.y = game.world.pond.y + 30;
     const fish0 = game.player.inv.fish;
+    const goldenChance = CONFIG.goldenFishChance;
+    CONFIG.goldenFishChance = 0; // an ordinary cast for the ordinary test
     game.gatherCooldown = 0; game.fishCooldown = 0; tryGather();
+    CONFIG.goldenFishChance = goldenChance;
     ok('fishing catches a fish at the pond', game.player.inv.fish === fish0 + 1);
+    // The golden fish: force the pond's luck and the next catch is golden —
+    // eaten with Q it restores more than any other food on the isle.
+    CONFIG.goldenFishChance = 1;
+    game.gatherCooldown = 0; game.fishCooldown = 0; tryGather();
+    CONFIG.goldenFishChance = goldenChance;
+    ok('a lucky cast hooks the golden fish', game.player.inv.golden === 1 && game.stats.golden === 1);
+    game.player.hunger = 10; game.player.health = 40;
+    eatBerry();
+    ok('eating the golden fish restores the most of any food', game.player.hunger === 10 + CONFIG.goldenFood && game.player.health === 40 + CONFIG.goldenHeal);
     // Herbs: the green-cross plants heal when chewed raw (H). Pick one far
     // from the pond, or E would cast a line instead of gathering it.
     const herb = game.world.herbs.find((h) => h.hp > 0 && Math.hypot(h.x - game.world.pond.x, h.y - game.world.pond.y) > 400);
@@ -865,7 +970,7 @@ function runSelfTest() {
     // Quests: the chain advances as the game state satisfies each step.
     const done = updateQuests(game.quests, game);
     ok('quest chain advances', done.length > 0 && game.quests.index > 0);
-    ok('quest chain has nine steps', QUEST_CHAIN.length === 9);
+    ok('quest chain has eleven steps', QUEST_CHAIN.length === 11);
     // Signal fire: only from day 3, and lighting it wins the game.
     game.day = 3;
     game.player.inv.wood = 30; game.player.inv.stone = 10;
@@ -909,6 +1014,13 @@ function runSelfTest() {
     drawDeer(ctx, game.wildlife, game.cam, game.sky, game.tick);
     drawMeats(ctx, game.world, game.cam, game.sky);
     ok('deer and dropped venison draw', true);
+    // Boars and their pork draw in the same creature language.
+    drawBoars(ctx, game.wildlife, game.cam, game.sky, game.tick);
+    drawPorks(ctx, game.world, game.cam, game.sky);
+    ok('boars and dropped pork draw', true);
+    // Shooting stars cross the night sky without error.
+    drawMeteors(ctx, { isNight: true }, game.tick + 3);
+    ok('shooting stars draw', true);
     // Scoring: the run's deeds add up to a number and a rank.
     ok('survival score counts the run', scoreFor(game) > 0);
     // Game over. (Drain any pending quest-completion heals first, or they
@@ -954,6 +1066,11 @@ if (shotMode) {
   if (game.wildlife.deer.length >= 2) {
     game.wildlife.deer[0].x = game.player.x + 330; game.wildlife.deer[0].y = game.player.y + 130;
     game.wildlife.deer[1].x = game.player.x - 300; game.wildlife.deer[1].y = game.player.y - 170;
+  }
+  // And a boar roots at the treeline — the threat the title only hints at.
+  if (game.wildlife.boars.length > 0) {
+    game.wildlife.boars[0].x = game.player.x - 430; game.wildlife.boars[0].y = game.player.y + 190;
+    game.wildlife.boars[0].state = 'graze';
   }
   game.pack.wolves.push({ x: game.player.x + 380, y: game.player.y - 140, hp: 68, maxHp: 68, speed: 132, bite: 9, alpha: false, biteTimer: 0, state: 'stalk', pause: 0, dir: -1, growl: 0, flashT: 0 });
   game.cam.x = Math.max(0, Math.min(CONFIG.worldW - CONFIG.viewW, game.player.x - CONFIG.viewW / 2));
