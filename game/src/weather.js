@@ -15,8 +15,10 @@ export function updateWeather(weather, dt, day, world) {
     if (day >= 2 && weather.nextSquallIn <= 0) {
       weather.raining = true;
       weather.rainTimer = 22 + Math.random() * 10;
-      // Rain waters the bushes: every bush regrows a berry.
+      // Rain waters the bushes: every bush regrows a berry — and every herb
+      // plant grows back, so a squall restocks the medicine too.
       for (const b of world.bushes) b.berries = Math.min(5, b.berries + 1);
+      for (const h of world.herbs || []) h.hp = 1;
       return 'rain-start';
     }
     return null;

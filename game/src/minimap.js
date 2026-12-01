@@ -43,6 +43,9 @@ export function drawMinimap(ctx, game) {
   for (const s of game.world.shelters) dot(s.x, s.y, '#8fe388', 3);
   for (const w of game.world.workbenches) dot(w.x, w.y, '#c9a25e', 3);
   for (const s of game.world.signals) dot(s.x, s.y, s.lit ? '#ffd23d' : '#ffe9a8', s.lit ? 5 : 3);
+  // Herbs grow light green, dropped pelts brown.
+  for (const h of game.world.herbs || []) if (h.hp > 0) dot(h.x, h.y, '#8fe388', 2);
+  for (const pelt of game.world.pelts || []) dot(pelt.x, pelt.y, '#c9a25e', 2.5);
   // Wolves hunt in red — an alpha is a bigger red dot.
   for (const w of game.pack.wolves) dot(w.x, w.y, '#ff5a3c', w.alpha ? 5 : 3);
   // You, in the middle of it all: a white dot with a ring.
