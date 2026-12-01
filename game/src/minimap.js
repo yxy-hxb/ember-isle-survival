@@ -74,6 +74,9 @@ export function drawMinimap(ctx, game) {
   for (const p of game.world.palms || []) dot(p.x, p.y, '#2f8a3c', 2);
   // A set fish trap waits in pond blue — working while you are elsewhere.
   for (const t of game.world.traps || []) dot(t.x, t.y, '#7ec8f2', 2.5);
+  // The tide's small treasures comb the sand: starfish orange, shells pink.
+  for (const s of game.beach?.starfish || []) dot(s.x, s.y, '#ff9a3c', 2);
+  for (const s of game.beach?.shells || []) dot(s.x, s.y, '#f2c8e0', 2);
   // The dog, in warm amber — a stray to find, or a friend at your heel.
   if (game.dog) dot(game.dog.x, game.dog.y, game.dog.tamed ? '#ffb347' : '#e8c890', 3);
   // Wolves hunt in red — an alpha is a bigger red dot.

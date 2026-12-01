@@ -3,7 +3,7 @@
 // let it fish while you work, pick medicinal herbs that heal on the spot, plant the seeds the berry bushes drop and grow new bushes where
 // you camp, and skin the wolves you drive off — their pelts become a fur cloak
 // that soaks up bites. This file also owns the ambient life: fireflies at
-// night, birds by day, and butterflies over the flowers, so the isle feels
+// night, birds and seagulls and butterflies by day, so the isle feels
 // alive even when nothing hunts you.
 // One file, one job: everything you gather beyond wood, stone and berries.
 import { CONFIG } from './config.js';
@@ -298,7 +298,24 @@ export function createAmbient() {
       color: wingColors[i % wingColors.length],
     });
   }
-  return { flies, birds, wings };
+  // Seagulls own the shore's air: each circles its own patch of sky — over
+  // the pond, over the south-west shore, over the south-east — white wings
+  // beating slow, crying now and then. The isle's daytime voice.
+  const gullAnchors = [
+    { x: CONFIG.worldW / 2 + 520, y: CONFIG.worldH / 2 - 320 }, // over the pond
+    { x: CONFIG.worldW / 2 - 700, y: CONFIG.worldH / 2 + 470 }, // the south-west shore
+    { x: CONFIG.worldW / 2 + 760, y: CONFIG.worldH / 2 + 410 }, // the south-east shore
+  ];
+  const gulls = [];
+  for (let i = 0; i < 3; i++) {
+    gulls.push({
+      ax: gullAnchors[i].x, ay: gullAnchors[i].y,
+      x: gullAnchors[i].x, y: gullAnchors[i].y,
+      r: 90 + i * 26, a: Math.random() * Math.PI * 2,
+      speed: 0.22 + Math.random() * 0.14, flap: Math.random() * Math.PI * 2,
+    });
+  }
+  return { flies, birds, wings, gulls };
 }
 
 /** Fireflies drift, birds cross the sky, butterflies loop their meadows. */
@@ -316,6 +333,14 @@ export function updateAmbient(ambient, dt, tick) {
     // A lazy lissajous loop around the anchor, with a bobbing hover.
     w.x = w.ax + Math.sin(tick * w.speed + w.phase) * 90;
     w.y = w.ay + Math.sin(tick * w.speed * 1.7 + w.phase * 2) * 46 + Math.sin(tick * 3 + w.phase) * 5;
+  }
+  for (const g of ambient.gulls || []) {
+    // A wide, slow ellipse over its patch of shore, rising and dipping
+    // a little with each circuit — soaring, not commuting.
+    g.a += g.speed * dt;
+    g.flap += dt * 6.5;
+    g.x = g.ax + Math.cos(g.a) * g.r;
+    g.y = g.ay + Math.sin(g.a) * g.r * 0.45 + Math.sin(g.a * 2.3) * 9;
   }
 }
 
@@ -350,6 +375,49 @@ export function drawBirds(ctx, ambient, sky) {
     ctx.lineTo(b.x, b.y - 2);
     ctx.lineTo(b.x + 9, b.y + flap);
     ctx.stroke();
+  }
+}
+
+/** Seagulls: white wings over the shore, circling slow above the pond and
+ *  the sand, a grey fleck at each wingtip and an orange beak. Day creatures
+ *  like the butterflies — at dusk they settle somewhere off-screen and the
+ *  sky belongs to the fireflies. Drawn in the world, so they pass over the
+ *  water and the camp alike, shadows skimming beneath them. */
+export function drawGulls(ctx, ambient, cam, sky, tick) {
+  if (sky.isNight || sky.darkness > 0.3) return;
+  for (const g of ambient.gulls || []) {
+    const sx = g.x - cam.x;
+    const sy = g.y - cam.y;
+    if (sx < -50 || sx > CONFIG.viewW + 50 || sy < -50 || sy > CONFIG.viewH + 50) continue;
+    ctx.save();
+    ctx.translate(sx, sy);
+    // The shadow it drags across the water and sand far below.
+    ctx.fillStyle = 'rgba(0,0,0,0.13)';
+    ctx.beginPath(); ctx.ellipse(7, 27, 12, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+    const flap = Math.sin(g.flap) * 7;
+    // Wings: two long arcs in one stroke, beating slow and deep.
+    ctx.strokeStyle = '#e9edf1';
+    ctx.lineWidth = 4.6; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-21, -3 - flap);
+    ctx.quadraticCurveTo(-10, -9 - flap * 0.4, 0, -1);
+    ctx.quadraticCurveTo(10, -9 - flap * 0.4, 21, -3 - flap);
+    ctx.stroke();
+    // Grey at the tips, where a real gull wears its black.
+    ctx.strokeStyle = '#98a2ac';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-21, -3 - flap); ctx.lineTo(-14.5, -5.4 - flap * 0.7);
+    ctx.moveTo(21, -3 - flap); ctx.lineTo(14.5, -5.4 - flap * 0.7);
+    ctx.stroke();
+    // Body and head, one white oval and a coin of a head.
+    ctx.fillStyle = '#f5f8fa';
+    ctx.beginPath(); ctx.ellipse(0, 0, 8.5, 3.8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(8, -1.5, 3.2, 0, Math.PI * 2); ctx.fill();
+    // The beak: a fleck of the isle's sunset orange.
+    ctx.fillStyle = '#f28a3b';
+    ctx.beginPath(); ctx.moveTo(10.5, -1.9); ctx.lineTo(15, -0.8); ctx.lineTo(10.5, 0.3); ctx.closePath(); ctx.fill();
+    ctx.restore();
   }
 }
 
