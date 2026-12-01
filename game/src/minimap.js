@@ -73,6 +73,8 @@ export function drawMinimap(ctx, game) {
   // Hens scratch the grass in white — and their eggs wait in cream.
   for (const h of game.hens?.hens || []) dot(h.x, h.y, '#ffffff', 2);
   for (const e of game.hens?.eggs || []) dot(e.x, e.y, '#ffe9a8', 2);
+  // The hive tree stands in honey gold — brighter while the comb is heavy.
+  if (game.hive) dot(game.hive.x, game.hive.y, game.hive.honey > 0 ? '#ffcf4d' : '#a08c5a', 3);
   // Palms ring the beach in deep green — and their coconuts with them.
   for (const p of game.world.palms || []) dot(p.x, p.y, '#2f8a3c', 2);
   // A set fish trap waits in pond blue — working while you are elsewhere.

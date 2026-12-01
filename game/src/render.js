@@ -620,6 +620,7 @@ function drawInventoryBar(ctx, game) {
     ['🦀', 'CRAB', inv.crab || 0, '#ff7b4d'],
     ['🥥', 'NUTS', inv.coconut || 0, '#d8b36a'],
     ['🥚', 'EGGS', inv.eggs || 0, '#ffe9a8'],
+    ['🍯', 'HONEY', inv.honey || 0, '#ffcf4d'],
     ['⭐', 'STAR', inv.starfish || 0, '#ff9a3c'],
     ['🦪', 'SHELL', inv.shells || 0, '#f2c8e0'],
     ['🌿', 'HERBS', inv.herbs || 0, '#8fe388'],
@@ -632,8 +633,8 @@ function drawInventoryBar(ctx, game) {
     ['🪓', 'AXE', p.axe ? 1 : 0, '#c9a25e'],
     ['🔱', 'SPEAR', p.spear ? 1 : 0, '#7ec8f2'],
   ];
-  const bw = 47, gap = 2;
-  // Left-aligned and slim: with twenty-two slots a centred bar would run under
+  const bw = 45, gap = 2;
+  // Left-aligned and slim: with twenty-three slots a centred bar would run under
   // the minimap in the corner, so the bar starts at the screen's edge instead.
   let ix = 12;
   const iy = CONFIG.viewH - 58;
@@ -642,13 +643,13 @@ function drawInventoryBar(ctx, game) {
     ctx.beginPath(); ctx.roundRect(ix, iy, bw, 46, 9); ctx.fill();
     ctx.font = '16px system-ui, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(icon, ix + 3, iy + 29);
+    ctx.fillText(icon, ix + 2, iy + 29);
     ctx.fillStyle = count > 0 ? '#fff' : '#888';
     ctx.font = 'bold 8.5px system-ui, sans-serif';
-    ctx.fillText(name, ix + 20, iy + 19);
+    ctx.fillText(name, ix + 19, iy + 19);
     ctx.fillStyle = color;
     ctx.font = 'bold 12.5px system-ui, sans-serif';
-    ctx.fillText(`× ${count}`, ix + 20, iy + 37);
+    ctx.fillText(`× ${count}`, ix + 19, iy + 37);
     ix += bw + gap;
   });
 }
@@ -883,6 +884,7 @@ export function scoreFor(game) {
     + (s.shells || 0) * 15
     + (s.coconuts || 0) * 15
     + (s.eggs || 0) * 12
+    + (s.honey || 0) * 18
     + (s.trapFish || 0) * 20
     + (s.cratesOpened || 0) * 25
     + (s.treasureDug || 0) * 80
@@ -960,6 +962,9 @@ export function drawQuestArrow(ctx, game) {
         if (dist < best) { best = dist; target = h; }
       }
     }
+  } else if (quest.id === 'honey' && game.hive) {
+    // The hive tree itself: west of the landing, gold when it is heavy.
+    target = game.hive;
   } else if (quest.id === 'treasure' && game.events) {
     // The hunt, in order: the bottle on the beach, then the X it maps.
     target = game.events.bottle || game.events.treasure || null;
@@ -995,7 +1000,7 @@ export function drawTitle(ctx, game) {
     'set a fish trap in the shallows (B, then T), shake the beach palms for coconuts.',
     'A stray dog wanders the isle: feed it meat (F) — it follows, barks wolves off, digs.',
     'Hunt deer and boars, catch crabs, comb the dawn sand; wild hens leave eggs in the grass,',
-    'dolphins circle the shore, bottles hide treasure maps. Seventeen achievements — escape Day 3.',
+    'a wild hive drips honey, dolphins circle the shore, bottles hide maps. Eighteen achievements — escape Day 3.',
   ];
   lines.forEach((l, i) => ctx.fillText(l, CONFIG.viewW / 2, 290 + i * 25));
   // Controls card.

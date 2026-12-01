@@ -1,6 +1,6 @@
 // Ember Isle — achievements. Surviving is a score; this is the cabinet of
 // moments the isle remembers: the first wolf pack seen off, the golden fish,
-// the night the moon burned red and you were still standing at dawn. Seventeen
+// the night the moon burned red and you were still standing at dawn. Eighteen
 // badges hang here, each earned by a deed the stats already count — checked
 // every frame, celebrated with a toast and a fanfare the moment one lands,
 // and lined up on the end screens so a finished run shows what it was worth.
@@ -18,6 +18,7 @@ export const ACHIEVEMENTS = [
   { id: 'beachcomber', icon: '🦪', name: 'Beachcomber', chip: 'BEACHCOMBER', desc: 'Comb 5 treasures from the sand' },
   { id: 'coconut-cracker', icon: '🥥', name: 'Coconut Cracker', chip: 'COCONUTS', desc: 'Shake 3 coconuts from the palms' },
   { id: 'egg-hunter', icon: '🥚', name: 'Egg Hunter', chip: 'EGG HUNTER', desc: 'Gather 4 eggs from the grass' },
+  { id: 'beekeeper', icon: '🍯', name: 'Beekeeper', chip: 'BEEKEEPER', desc: 'Take 3 honeycombs from the wild hive' },
   { id: 'green-thumb', icon: '🌱', name: 'Green Thumb', chip: 'GREEN THUMB', desc: 'Plant 3 berry seeds' },
   { id: 'best-friend', icon: '🐕', name: 'Best Friend', chip: 'BEST FRIEND', desc: 'Befriend the stray dog' },
   { id: 'golden-touch', icon: '🌟', name: 'Golden Touch', chip: 'GOLDEN TOUCH', desc: 'Catch the golden fish' },
@@ -45,6 +46,7 @@ function earned(game, id) {
     case 'beachcomber': return (s.starfish || 0) + (s.shells || 0) >= 5;
     case 'coconut-cracker': return (s.coconuts || 0) >= 3;
     case 'egg-hunter': return (s.eggs || 0) >= 4;
+    case 'beekeeper': return (s.honey || 0) >= 3;
     case 'green-thumb': return (s.seedsPlanted || 0) >= 3;
     case 'best-friend': return (s.dogTamed || 0) >= 1;
     case 'golden-touch': return (s.golden || 0) >= 1;
