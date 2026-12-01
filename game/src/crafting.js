@@ -87,7 +87,7 @@ export function cookMealAtFire(player, world) {
 
 /** Eat the best food you carry: the golden fish first — the richest catch on
  *  the isle — then roast venison, roast pork, a crab cake, grilled fish,
- *  a meal, a honeycomb, a coconut, a hen's egg, a berry. */
+ *  a meal, a honeycomb, a mushroom, a coconut, a hen's egg, a berry. */
 export function eatBestFood(player) {
   if ((player.inv.golden || 0) > 0) {
     player.inv.golden -= 1;
@@ -130,6 +130,12 @@ export function eatBestFood(player) {
     player.hunger = Math.min(CONFIG.hungerMax, player.hunger + CONFIG.honeyFood);
     player.health = Math.min(CONFIG.healthMax, player.health + CONFIG.honeyHeal);
     return { kind: 'honey', food: CONFIG.honeyFood };
+  }
+  if ((player.inv.shrooms || 0) > 0) {
+    player.inv.shrooms -= 1;
+    player.hunger = Math.min(CONFIG.hungerMax, player.hunger + CONFIG.shroomFood);
+    player.health = Math.min(CONFIG.healthMax, player.health + CONFIG.shroomHeal);
+    return { kind: 'shroom', food: CONFIG.shroomFood };
   }
   if ((player.inv.coconut || 0) > 0) {
     player.inv.coconut -= 1;
