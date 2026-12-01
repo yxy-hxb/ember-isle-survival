@@ -5,11 +5,12 @@
 # Ember Isle — a top-down island survival game
 
 Shipwrecked on a small island, with nothing but the clothes on your back. Gather
-wood, stone and berries by day, build a campfire before dark — its light is the
-only thing the wolves fear — craft an axe and a spear at a workbench, cook meals
-at the fire, set spike traps for the pack, and light the signal fire on Day 3 to
-escape. A complete survival game in vanilla JS canvas 2D, all art drawn in code,
-no network requests, no build step.
+wood, stone and berries by day, fish the pond with a rod, pick medicinal herbs,
+build a campfire before dark — its light is the only thing the wolves fear —
+craft an axe and a spear at a workbench, cook meals at the fire, wear a fur
+cloak sewn from wolf pelts, and light the signal fire on Day 3 to escape. A
+complete survival game in vanilla JS canvas 2D, all art drawn in code, no
+network requests, no build step.
 
 ## How to play
 
@@ -19,12 +20,13 @@ http://localhost:8083) and click or press Enter to start.
 | Input | Action |
 | --- | --- |
 | WASD / Arrow keys | Move |
-| E or mouse click | Gather nearby wood / stone / berries |
-| B, then 1–8 | Build & craft menu (campfire, shelter, torch, workbench, axe, spear, spikes, signal fire) |
+| E or mouse click | Gather nearby wood / stone / berries / herbs — or fish at the pond with a rod |
+| B, then 1–9, 0 | Build & craft menu (campfire, shelter, torch, workbench, axe, spear, spikes, signal fire, fishing rod, fur cloak) |
 | Click the ground | Place the chosen building |
 | Space | Swing torch / spear (drives wolves off) |
-| C | Cook 2 berries into a meal at a campfire |
-| Q | Eat the best food you carry (meal, else berry) |
+| C | Cook at a campfire: grill a fish, or 2 berries into a meal |
+| Q | Eat the best food you carry (grilled fish, else meal, else berry) |
+| H | Chew a medicinal herb raw (+18 health, no fire needed) |
 | P / Esc | Pause |
 
 ## The survival loop
@@ -32,18 +34,29 @@ http://localhost:8083) and click or press Enter to start.
 - **Day** (2 minutes): the sun is up and the island is safe. Chop trees for wood,
   crack rocks for stone, pick berries from bushes. Hunger drains slowly all day.
   A rich clearing around the landing spot means the first minute is already busy.
+- **Fishing**: the pond is a resource, not decoration. Craft a fishing rod at the
+  workbench (B, then 9), stand at the water's edge and press E — a caught fish
+  grills at the campfire into the best food on the isle (+50 hunger, +15 health).
+- **Herbs**: small green-cross plants grow scattered across the isle. Gather one
+  with E and chew it raw with H for +18 health — medicine that needs no fire.
+- **Wolf pelts**: a wolf that goes down usually leaves its pelt behind (an alpha
+  always does). Walk over it to pick it up; two pelts at the workbench become a
+  fur cloak, and every bite then hurts a third less.
 - **Dusk**: the sky turns orange and the game warns you — get back to the fire.
 - **Night**: it is dark except around your campfire and your torch. Wolves spawn
   and stalk you; they will not step into campfire light, but they will bite if
   they catch you in the open. From Night 2 an **alpha wolf** leads the pack —
   bigger, faster, red-eyed, and it bites harder. A torch swing drives them off,
-  and spike traps hurt any wolf that steps on them.
+  and spike traps hurt any wolf that steps on them. Fireflies drift through the
+  dark, and birds cross the daytime sky — the isle is alive even when nothing
+  hunts you.
 - **Rain**: from Day 2, squalls roll in — fires burn lower, but every berry bush
-  regrows, so rain is a risk and a gift at once.
+  regrows and every herb plant grows back, so rain is a risk and a gift at once.
 - **Dawn**: survive the night and the day counter ticks up. Rest near a shelter
   to slowly heal. Starving drains health, so keep eating berries.
-- **Quests**: a five-step chain (gather → campfire → drive off a wolf → workbench
-  + axe → signal fire) turns gathering into a plan, and each step steadies you.
+- **Quests**: a seven-step chain (gather → campfire → drive off a wolf →
+  workbench + axe → cook a meal → craft a spear → signal fire) turns gathering
+  into a plan, and each step shows its live progress and steadies you (+10 health).
 - **Escape**: build the signal fire on Day 3 or later and light it — rescue is
   coming, and the game is won.
 
@@ -58,17 +71,21 @@ http://localhost:8083) and click or press Enter to start.
 - Spike trap: 4 wood — hurts wolves that step on it.
 - Cooked meal: 2 berries at a campfire (C) — +45 hunger and +12 health, where
   a raw berry only gives +26 hunger. Berries or health: your call.
+- Grilled fish: 1 fish at a campfire (C) — +50 hunger and +15 health, the best
+  food on the isle. Catch the fish first: a rod at the pond (E by the water).
+- Fishing rod: 3 wood + 2 stone (at the workbench) — fish the pond.
+- Fur cloak: 2 wolf pelts (at the workbench) — every wolf bite hurts a third less.
 - Signal fire: 10 wood + 6 stone, Day 3+ — light it to escape the isle.
 
 ## Screenshots
 
 Four real renders of the game (1280×720), in `screenshots/`: the dusk camp
-under attack with the build & craft menu open (the cover), a rainy day gathering
-by the pond, night defence against the alpha and the pack, and the rescue
-ending. The `?shot=dusk|day|night|won` debug hook stages each scene from live
+under attack with the build & craft menu open (the cover), a rainy day fishing
+at the pond, night defence against the alpha and the pack under fireflies, and
+the rescue ending. The `?shot=dusk|day|night|won` debug hook stages each scene from live
 gameplay state for the camera (`?shot=title|over` stage the title and game-over
 screens the same way). Open `?autotest=1` in a browser for the scripted
-playtest — it prints 30 PASS lines into `#test-result`.
+playtest — it prints 43 PASS lines into `#test-result`.
 
 ## Structure
 
@@ -84,8 +101,10 @@ playtest — it prints 30 PASS lines into `#test-result`.
 - `game/src/config.js` — every tuning number in one place.
 - `game/src/world.js` — island generation, resources, particles, firelight.
 - `game/src/wolves.js` — wolf spawning, stalking, firelight fear, torch hits.
-- `game/src/crafting.js` — recipes: workbench tools, cooking, spike traps.
-- `game/src/quests.js` — the five-step quest chain and the escape goal.
+- `game/src/crafting.js` — recipes: workbench tools, rod and cloak, cooking, spike traps.
+- `game/src/quests.js` — the seven-step quest chain, live progress, the escape goal.
+- `game/src/forage.js` — fishing, medicinal herbs, wolf pelts and the fur cloak,
+  plus ambient life: fireflies at night, birds by day.
 - `game/src/weather.js` — rain squalls: dimmed fires, regrowing berries.
 - `game/src/input.js` — keyboard and mouse.
 - `game/src/audio.js` — guarded WebAudio bleeps (never breaks the game).
